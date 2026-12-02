@@ -107,7 +107,7 @@ test('planning tiers do not by themselves prevent a safe return to Draft',()=>{
   const sql=readFileSync(new URL('../supabase/migrations/202609280001_pilot_business_mechanism.sql',import.meta.url),'utf8')
   const workflow=readFileSync(new URL('../app/admin/pools/workflow/page.tsx',import.meta.url),'utf8')
   assert.match(sql,/q\.quote_phase='final'/)
-  assert.match(workflow,/hasFinalQuotes=poolQuotes\.some/)
+  assert.match(workflow,/redirect\('\/admin\/offers'\)/)
 })
 
 
@@ -120,8 +120,7 @@ test('supplier-backed pools require a 2 to 3 tier ladder before opening',()=>{
   assert.match(policy,/quantity threshold already exists/i)
   assert.match(action,/existingTiers/)
   assert.match(action,/length>=3/)
-  assert.match(workflow,/planningQuotes\.length<3/)
-  assert.match(workflow,/Configure 2–3 quantity tiers before opening/i)
+  assert.match(workflow,/redirect\('\/admin\/offers'\)/)
 })
 
 test('customer Pool UI advances compactly from an unlocked tier to the next better tier',()=>{
