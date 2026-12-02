@@ -7,7 +7,7 @@ const main:Item[]=[
  {href:'/admin',label:'Overview',hint:'Live priorities'},
  {href:'/admin/products',label:'Products',hint:'Upload or edit'},
  {href:'/admin/inventory',label:'Inventory',hint:'Vendor allocation'},
- {href:'/admin/offers',label:'Deals & Pools',hint:'Publish prices'},
+ {href:'/admin/offers',label:'Products & Offers',hint:'Direct / Deal / Pool'},
  {href:'/admin/offer-settlement',label:'Settlement',hint:'Quotes & transfers'},
  {href:'/admin/order-tracking',label:'Order tracking',hint:'Every order lane'},
 ]
@@ -21,7 +21,6 @@ const daily:Item[]=[
  {href:'/admin/pilot-bookings',label:'Pilot bookings'},
 ]
 const advanced:Item[]=[
- {href:'/admin/easy-business',label:'Legacy Easy Business'},
  {href:'/admin/own-products',label:'Own-product accounting'},
  {href:'/admin/market-prices',label:'Market prices'},
  {href:'/admin/suppliers',label:'Suppliers'},
@@ -31,8 +30,7 @@ const advanced:Item[]=[
  {href:'/admin/finance-attribution',label:'Finance attribution (legacy)'},
  {href:'/admin/finance-customers',label:'Finance customers (legacy)'},
  {href:'/admin/payment-recipients',label:'Payment recipients'},
- {href:'/admin/group-deals',label:'Legacy Group Deals'},
- {href:'/admin/pools',label:'Legacy Pool workflow'},
+ {href:'/admin/group-deals',label:'Supplier links & location'},
  {href:'/admin/commitments',label:'Legacy commitments'},
  {href:'/admin/orders',label:'Legacy orders'},
  {href:'/admin/launch-orders',label:'Direct-order approvals'},
