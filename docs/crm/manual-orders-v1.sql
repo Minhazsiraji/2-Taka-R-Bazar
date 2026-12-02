@@ -122,7 +122,7 @@ begin
  if o.payment_method='bkash' and o.payment_status<>'verified' then raise exception 'Payment not verified';end if;
  if o.payment_method='cod' then next_payment='verified';end if;next_status='delivered';
  when 'verify_bkash' then
- if o.payment_method<>'bkash' or o.status<>'confirmed' or o.payment_status<>'pending' or p_attested is distinct from true or coalesce(p_note,'') !~ '^[A-Za-z0-9/_-]{6,80};end if;
+ if o.payment_method<>'bkash' or o.status<>'confirmed' or o.payment_status<>'pending' or p_attested is distinct from true or coalesce(p_note,'') !~ '^[A-Za-z0-9/_-]{6,80}$' then raise exception 'Confirm actual received transfer and reference';end if;
  if exists(select 1 from public.launch_orders where payment_reference=p_note and payment_status in ('submitted','verified')) or exists(select 1 from public.simple_sale_cycle_quotes where payment_reference=p_note and status in ('payment_submitted','verified')) then raise exception 'Reference already recorded in website orders';end if;
  next_payment='verified';
  when 'cancel' then
@@ -136,27 +136,6 @@ begin
  else raise exception 'Unknown action';
  end case;
  update public.crm_manual_orders set status=next_status,payment_status=next_payment,payment_reference=case when p_action='verify_bkash' then p_note else payment_reference end,updated_at=now() where id=p_id;
- insert into public.crm_manual_order_events(order_id,action,actor,note) values(p_id,p_action,u,coalesce(p_note,''));
-end $$;
-revoke all on function private.crm_advance_manual_order(uuid,text,text,text,boolean) from public,anon,authenticated;
-grant execute on function private.crm_advance_manual_order(uuid,text,text,text,boolean) to authenticated;
-create function public.crm_advance_manual_order(p_id uuid,p_expected text,p_action text,p_note text,p_attested boolean)
-returns void language sql security invoker set search_path='' as $$select private.crm_advance_manual_order(p_id,p_expected,p_action,p_note,p_attested)$$;
-revoke all on function public.crm_advance_manual_order(uuid,text,text,text,boolean) from public,anon,authenticated;
-grant execute on function public.crm_advance_manual_order(uuid,text,text,text,boolean) to authenticated;
- then raise exception 'Confirm actual received transfer and reference';end if;
- next_payment='verified';
- when 'cancel' then
- if o.status not in ('confirmed','packing') or o.payment_status<>'pending' or length(btrim(coalesce(p_note,'')))<3 then raise exception 'Cannot cancel paid/dispatched orders; review separately';end if;
- for r in select * from public.crm_manual_order_items where order_id=p_id order by product_id loop
- perform pg_advisory_xact_lock(hashtextextended(r.product_id::text,71540));
- if r.stock_source='vendor' then update public.pilot_vendor_product_listings set available_quantity=available_quantity+r.quantity where product_id=r.product_id;
- else update public.launch_product_stock set available_quantity=available_quantity+r.quantity where product_id=r.product_id;end if;
- if not found then raise exception 'Stock source missing; review manually';end if;
- end loop;next_status='cancelled';
- else raise exception 'Unknown action';
- end case;
- update public.crm_manual_orders set status=next_status,payment_status=next_payment,updated_at=now() where id=p_id;
  insert into public.crm_manual_order_events(order_id,action,actor,note) values(p_id,p_action,u,coalesce(p_note,''));
 end $$;
 revoke all on function private.crm_advance_manual_order(uuid,text,text,text,boolean) from public,anon,authenticated;
