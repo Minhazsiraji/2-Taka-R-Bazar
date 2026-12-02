@@ -34,8 +34,8 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  const identity=(c:typeof chosen)=>{const a=c?.crm_identities;return (Array.isArray(a)?a[0]:a) as unknown as Identity|null}
  const selected=identity(chosen)
  const [messages,leads,replyStatus,outbound]=await Promise.all([
- chosen?db.from('crm_messages').select('id,body,direction,occurred_at').eq('conversation_id',chosen.id).order('occurred_at',{ascending:false}).limit(100):Promise.resolve({data:[],error:null}),
- selected?.contact_id?db.from('crm_leads').select('id,source,stage,interest').eq('contact_id',selected.contact_id).order('created_at',{ascending:false}).limit(20):Promise.resolve({data:[],error:null}),
+ chosen?db.from('crm_messages').select('id,body,direction,occurred_at,is_test').eq('conversation_id',chosen.id).order('occurred_at',{ascending:false}).limit(100):Promise.resolve({data:[],error:null}),
+ selected?.contact_id?db.from('crm_leads').select('id,source,stage,interest,is_test').eq('contact_id',selected.contact_id).eq('is_test',false).order('created_at',{ascending:false}).limit(20):Promise.resolve({data:[],error:null}),
  db.functions.invoke('crm-meta-reply',{body:{action:'status'}}),
  chosen?db.from('crm_outbound_requests').select('id,state,created_at').eq('conversation_id',chosen.id).order('created_at',{ascending:false}).limit(10):Promise.resolve({data:[],error:null})
  ])
@@ -53,7 +53,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  {result.error?<p role="alert" className="error">Conversation storage unavailable.</p>:!result.data?.length?<p className="muted mt-3">No messages received yet.</p>:<div className="grid gap-2 mt-3">{result.data.map(c=>{const i=identity(c),person=Array.isArray(i?.crm_contacts)?i.crm_contacts[0]:i?.crm_contacts;return <Link key={c.id} href={'/inbox?conversation='+c.id} className="admin-ops-stat"><strong>{person?.display_name??'Unknown contact'}</strong><p className="muted">{i?.channel??'Unknown channel'} · {person?.supplied_phone??'Phone not shared'} · {c.state} · {c.id.slice(0,8)}</p></Link>})}</div>}
  </section>
  {chosen&&<section className="card"><h2 className="section-title">Message history · {selected?.channel}</h2>
- {messages.error?<p role="alert" className="error">Messages unavailable.</p>:<div className="grid gap-2 mt-3">{[...(messages.data??[])].reverse().map(m=><article key={m.id} className="admin-ops-stat"><p className="muted text-sm">{m.direction} · {new Date(m.occurred_at).toLocaleString('en-BD',{timeZone:'Asia/Dhaka'})}</p><p className="whitespace-pre-wrap break-words">{m.body??''}</p></article>)}</div>}
+ {messages.error?<p role="alert" className="error">Messages unavailable.</p>:<div className="grid gap-2 mt-3">{[...(messages.data??[])].reverse().map(m=><article key={m.id} className="admin-ops-stat"><p className="muted text-sm">{m.is_test?'TEST · ':''}{m.direction} · {new Date(m.occurred_at).toLocaleString('en-BD',{timeZone:'Asia/Dhaka'})}</p><p className="whitespace-pre-wrap break-words">{m.body??''}</p></article>)}</div>}
  <div className="mt-4 grid gap-3">
  <h3 className="font-bold">Customer details</h3>
  <form action={updateContact} className="grid gap-2"><input type="hidden" name="conversation" value={chosen.id}/><label className="grid gap-1">Name<input className="border rounded-md p-2" name="name" defaultValue={person?.display_name??''} required maxLength={120}/></label><label className="grid gap-1">Confirmed Bangladesh mobile (optional)<input name="phone" className="border rounded-md p-2" type="tel" pattern="01[3-9][0-9]{8}" defaultValue={person?.supplied_phone?.replace(/^\+88/,'')??''}/></label><button className="btn-secondary">Save contact</button></form>
