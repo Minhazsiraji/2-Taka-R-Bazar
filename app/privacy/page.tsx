@@ -40,6 +40,12 @@ const sections = [
     bodyBn: <p>Hosting, authentication, communication, analytics, payment বা অন্যান্য platform function চালাতে সহায়তাকারী service provider তথ্য প্রক্রিয়া করতে পারে। Supplier-facing workflow-এ সংশ্লিষ্ট operational কাজের জন্য যতটুকু household-level information প্রয়োজন তার বেশি দেখানো আমাদের উদ্দেশ্য নয়।</p>,
   },
   {
+    titleEn: 'Optional advertising measurement',
+    titleBn: 'ঐচ্ছিক বিজ্ঞাপন পরিমাপ',
+    bodyEn: <p>When enabled, and only if you choose Allow, Meta Pixel and server measurement may process public shopping activity, advertising cookie identifiers, browser information and network information for ad measurement. Decline or change Privacy choices to stop future optional measurement. Shopping and checkout do not depend on consent. We do not send passwords, addresses or payment references through these browser tracking events.</p>,
+    bodyBn: <p>আপনার অনুমতি থাকলে বিজ্ঞাপন পরিমাপের জন্য Meta Pixel ও server measurement চালু হতে পারে। Privacy choices থেকে Decline করলে ভবিষ্যতের ঐচ্ছিক পরিমাপ বন্ধ হবে। কেনাকাটার জন্য এই অনুমতি বাধ্যতামূলক নয়। এসব browser tracking event-এ পাসওয়ার্ড, ঠিকানা বা পেমেন্ট রেফারেন্স পাঠানো হয় না।</p>,
+  },
+  {
     titleEn: 'Retention and account records',
     titleBn: 'তথ্য সংরক্ষণ ও অ্যাকাউন্ট রেকর্ড',
     bodyEn: <p>Different records may need different retention periods for operations, accounting, fraud prevention, dispute handling, security and legal compliance. We aim to keep information only for as long as it remains reasonably needed for those purposes.</p>,
