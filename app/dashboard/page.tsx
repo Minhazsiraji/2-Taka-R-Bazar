@@ -7,7 +7,7 @@ export const metadata = { title: '2TBR CRM | Sales overview', robots: { index: f
 
 export default async function CRMOverview() {
   const { supabase: db } = await requireSuperAdmin()
-  const [customers, retail, joins, quotes, pending, verified, recentRetail, recentQuotes] = await Promise.all([
+  const [customers, retail, joins, quotes, pending, verified, recentRetail, recentQuotes, social, socialDelivered] = await Promise.all([
     db.from('profiles').select('id', { count: 'exact', head: true }).not('onboarding_completed_at', 'is', null),
     db.from('launch_orders').select('id', { count: 'exact', head: true }),
     db.from('simple_sale_cycle_members').select('customer_id', { count: 'exact', head: true }),
@@ -15,10 +15,14 @@ export default async function CRMOverview() {
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).eq('status', 'payment_submitted'),
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).not('payment_verified_at', 'is', null),
     db.from('launch_orders').select('id,customer_id,status,payment_status,created_at').order('created_at', { ascending: false }).limit(25),
-    db.from('simple_sale_cycle_quotes').select('id,customer_id,cycle_id,status,created_at,order_id').order('created_at', { ascending: false }).limit(25)
+    db.from('simple_sale_cycle_quotes').select('id,customer_id,cycle_id,status,created_at,order_id').order('created_at', { ascending: false }).limit(25),
+    db.from('crm_manual_orders').select('id',{count:'exact',head:true}),
+    db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('status','delivered')
   ])
   const count = (result: { count: number | null; error: unknown }) => result.error ? 'Unavailable' : result.count ?? 'Unavailable'
   const metrics = [
+    ['Social orders', count(social), 'Owner-recorded WhatsApp / Messenger / manual retail orders'],
+    ['Delivered social orders', count(socialDelivered), 'Actual delivery confirmed; separate from website orders'],
     ['Registered households', count(customers), 'Completed onboarding; not the same as leads'],
     ['Retail order records', count(retail), 'All statuses; not realized sales'],
     ['Deal / Pool joins', count(joins), 'Participation records; not unique buyers'],
@@ -30,7 +34,7 @@ export default async function CRMOverview() {
     ...(recentRetail.data ?? []).map(x => ({ id: x.id, kind: 'Retail', status: x.status, payment: x.payment_status, date: x.created_at })),
     ...(recentQuotes.data ?? []).map(x => ({ id: x.id, kind: 'Deal / Pool quote', status: x.status, payment: 'See settlement', date: x.created_at }))
   ].sort((a,b) => b.date.localeCompare(a.date)).slice(0,25)
-  const errors = [customers,retail,joins,quotes,pending,verified,recentRetail,recentQuotes].some(x=>x.error)
+  const errors = [customers,retail,joins,quotes,pending,verified,recentRetail,recentQuotes,social,socialDelivered].some(x=>x.error)
   return <AdminShell><div className="grid gap-5">
     <header className="card">
       <p className="card-title">2TBR · CRM V1 foundation</p>
@@ -39,6 +43,7 @@ export default async function CRMOverview() {
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href="/inbox" className="btn-secondary">Unified inbox</Link>
         <Link href="/leads" className="btn-primary">Lead management</Link>
+        <Link href="/orders" className="btn-primary">Social orders</Link>
         
         
         
