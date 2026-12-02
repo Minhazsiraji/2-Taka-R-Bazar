@@ -1,0 +1,35 @@
+import Link from 'next/link'
+import {redirect} from 'next/navigation'
+import {revalidatePath} from 'next/cache'
+import {AdminShell} from '@/components/admin-shell'
+import {requireSuperAdmin} from '@/lib/auth'
+export const dynamic='force-dynamic'
+export const metadata={title:'2TBR CRM | Website orders'}
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const money=(n:unknown)=>'৳'+Number(n).toLocaleString('en-BD',{maximumFractionDigits:2})
+async function review(form:FormData){
+ 'use server'
+ const {supabase:db,user}=await requireSuperAdmin()
+ const id=String(form.get('id')??''),action=String(form.get('action')??''),note=String(form.get('note')??'').trim(),raw=String(form.get('fee')??''),fee=Number(raw)
+ if(!uuid.test(id)||!['confirm','cancel','verify_payment'].includes(action)||note.length>500||!raw||!Number.isFinite(fee)||fee<0||fee>10000||form.get('attested')!=='on')redirect('/website-orders?result=invalid')
+ const {data:o,error}=await db.from('launch_orders').select('id,status,payment_status,customer_id,fulfillment,delivery_fee').eq('id',id).maybeSingle()
+ if(error||!o||action==='verify_payment'&&(o.customer_id===user.id||o.payment_status!=='submitted')||action==='confirm'&&(o.status!=='requested'||o.fulfillment==='pickup'&&fee!==0)||action==='cancel'&&(o.status==='cancelled'||o.payment_status!=='pending'))redirect('/website-orders?order='+id+'&result=invalid')
+ const result=await db.rpc('launch_review_order',{p_order:id,p_decision:action,p_delivery_fee:action==='confirm'?fee:Number(o.delivery_fee??0),p_note:note})
+ revalidatePath('/website-orders');revalidatePath('/dashboard')
+ redirect('/website-orders?order='+id+'&result='+(result.error?'failed':'updated'))
+}
+export default async function WebsiteOrders({searchParams}:{searchParams:Promise<{order?:string;result?:string}>}){
+ const {supabase:db,user}=await requireSuperAdmin(),sp=await searchParams
+ const query=db.from('launch_orders').select('id,customer_id,contact_name,contact_phone,address,fulfillment,status,payment_status,payment_reference,subtotal,delivery_fee,total_amount,staff_note,created_at,launch_order_items(product_name,quantity,unit_price)')
+ const {data,error}=await (uuid.test(sp.order??'')?query.eq('id',sp.order!):query.order('created_at',{ascending:false}).limit(100))
+ return <AdminShell><div className="grid gap-5">
+ <header className="card"><p className="card-title">2TBR · Order management</p><h1 className="text-3xl font-black">Website orders</h1><p className="muted mt-2">Manage actual website/app retail records using the existing order approval and payment safeguards. Deal and Pool quotes remain separate commitments.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="btn-secondary" href="/website-orders">All website orders</Link><Link className="btn-secondary" href="/orders">WhatsApp &amp; Messenger orders</Link><Link className="btn-secondary" href="/dashboard">Overview</Link></div></header>
+ {sp.result&&<p role="status" className={sp.result==='updated'?'notice':'error'}>{sp.result==='updated'?'Order updated.': 'Order change not accepted. Check agreement, payment evidence and current order status.'}</p>}
+ {error?<p role="alert" className="error">Orders unavailable.</p>:!data?.length?<p className="card">No matching orders.</p>:data.map(o=><article className="card grid gap-3" key={o.id}>
+ <h2 className="section-title">#{o.id.slice(0,8).toUpperCase()} · {o.contact_name}</h2><p className="muted">{o.contact_phone} · {new Date(o.created_at).toLocaleString('en-BD',{timeZone:'Asia/Dhaka'})}</p><p><strong>Delivery method:</strong> {o.fulfillment==='home_delivery'?'Home delivery':o.fulfillment==='pickup'?'Community pickup':o.fulfillment}</p><p className="whitespace-pre-wrap break-words">{o.address}</p><p><strong>{o.status}</strong> · Payment: {o.payment_status}</p>
+ <ul>{(o.launch_order_items??[]).map((i,n)=><li key={n}>{i.product_name} × {i.quantity} · {money(i.unit_price)}</li>)}</ul><p>Products {money(o.subtotal)} · Delivery {o.delivery_fee===null?'Not confirmed':money(o.delivery_fee)} · <strong>Total {money(o.total_amount)}</strong></p>
+ {o.payment_reference&&<p>Submitted transfer reference: {o.payment_reference}</p>}{o.staff_note&&<p>Staff note: {o.staff_note}</p>}
+ {o.status!=='cancelled'&&<form action={review} className="grid gap-2"><input type="hidden" name="id" value={o.id}/><label className="grid gap-1">Delivery fee (BDT)<input name="fee" type="number" min={0} max={10000} step="0.01" required defaultValue={o.delivery_fee??0} readOnly={o.status!=='requested'||o.fulfillment==='pickup'} className="border rounded-md p-2"/></label><label className="grid gap-1">Action note<input name="note" maxLength={500} className="border rounded-md p-2"/></label><label className="flex gap-2 items-start"><input type="checkbox" name="attested" required/>I checked the customer agreement or independently verified the actual transfer before this action.</label><div className="flex flex-wrap gap-2">{o.status==='requested'&&<button className="btn-primary" name="action" value="confirm">Approve order</button>}{o.payment_status==='pending'&&<button className="btn-secondary" name="action" value="cancel">Cancel &amp; release stock</button>}{o.status==='confirmed'&&o.payment_status==='submitted'&&o.customer_id!==user.id&&<button className="btn-primary" name="action" value="verify_payment">Verify actual transfer</button>}</div></form>}
+ {o.status==='confirmed'&&<p className="muted">Website COD, packing, dispatch and delivery transitions are not yet available. Do not create a duplicate social order.</p>}</article>)}
+ </div></AdminShell>
+}
