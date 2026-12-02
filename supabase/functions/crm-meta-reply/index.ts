@@ -74,6 +74,15 @@ Deno.serve(async(req)=>{
  }
  console.log(JSON.stringify({event:"crm_messenger_token_check",verification,code,subcode,http,enabled:env("CRM_REPLY_ENABLED")==="true"}));
  const waVerification=await verifyWhatsApp();
+ if(waVerification==="verified"){
+ try{
+ const h=await fetch("https://graph.facebook.com/v27.0/28040959395587095?fields=health_status",{headers:{Authorization:"Bearer "+env("CRM_WA_ACCESS_TOKEN").trim()},signal:AbortSignal.timeout(3500)});
+ const j=await h.json().catch(()=>null),s=j?.health_status;
+ const state=(x:unknown)=>typeof x==="string"&&["AVAILABLE","LIMITED","BLOCKED"].includes(x)?x:"UNKNOWN";
+ const entities=Array.isArray(s?.entities)?s.entities.slice(0,10).map((e:Record<string,unknown>)=>({type:typeof e.entity_type==="string"&&/^[A-Z_]{1,40}$/.test(e.entity_type)?e.entity_type:"UNKNOWN",state:state(e.can_send_message),errors:Array.isArray(e.errors)?e.errors.slice(0,10).map(x=>Number.isInteger(x?.error_code)?x.error_code:null):[]})):[];
+ console.log(JSON.stringify({event:"crm_wa_health_check",http:h.status,state:state(s?.can_send_message),entities,code:Number.isInteger(j?.error?.code)?j.error.code:null}));
+ }catch{console.log(JSON.stringify({event:"crm_wa_health_check",state:"UNAVAILABLE"}))}
+ }
  return out(200,{status:"ok",configured:{...available,whatsapp:waVerification==="verified",messenger:verification==="verified"},whatsappVerification:waVerification,messengerVerification:verification,enabled:env("CRM_REPLY_ENABLED")==="true"});
  }
  if(env("CRM_REPLY_ENABLED")!=="true")return out(200,{status:"disabled"});
@@ -96,6 +105,10 @@ Deno.serve(async(req)=>{
  const payload=channel==="whatsapp"?{messaging_product:"whatsapp",recipient_type:"individual",to:identity.external_id,type:"text",text:{body:b.text.trim(),preview_url:false}}:{recipient:{id:identity.external_id},messaging_type:"RESPONSE",message:{text:b.text.trim()}};
  const sent=await fetch("https://graph.facebook.com/v27.0/"+account+"/messages",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
  const receipt=await sent.json().catch(()=>null);
+ if(!sent.ok){
+ const e=receipt?.error;
+ console.log(JSON.stringify({event:"crm_meta_send_rejection",channel,request_id:b.id,http:sent.status,code:Number.isInteger(e?.code)?e.code:null,subcode:Number.isInteger(e?.error_subcode)?e.error_subcode:null,trace:typeof e?.fbtrace_id==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(e.fbtrace_id)?e.fbtrace_id:null}));
+ }
  const id=channel==="whatsapp"?receipt?.messages?.[0]?.id:receipt?.message_id;
  const state=sent.ok&&typeof id==="string"&&id.length>=1&&id.length<=255?"accepted":sent.status>=400&&sent.status<500&&receipt?.error?"rejected":"uncertain";
  const finished=await rpc("crm_finish_reply",{p_id:b.id,p_state:state,p_message:state==="accepted"?id:null});
