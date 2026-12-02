@@ -1,4 +1,5 @@
 'use client'
+import {trackMetaBrowser} from '@/components/meta-tracking'
 export type LaunchCartItem={product_id:string;quantity:number;offer_id?:string}
 const key='2tbr-launch-cart-v1'
 export function readLaunchCart():LaunchCartItem[]{
@@ -17,5 +18,6 @@ export function addLaunchItems(incoming:LaunchCartItem[],options:{replaceExistin
   if(index>=0)rows[index]=item;else if(rows.length<20)rows.push(item)
  }
  writeLaunchCart(rows)
+ try{if(incoming.length)trackMetaBrowser('AddToCart',{content_ids:[...new Set(incoming.map(i=>i.product_id))],content_type:'product'})}catch{/* Tracking never blocks shopping. */}
  return true
 }
