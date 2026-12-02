@@ -2,7 +2,7 @@ import Link from 'next/link'
 import {randomUUID} from 'node:crypto'
 import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
-import {InboxReadMarker,RefreshInbox} from '@/components/inbox-read-marker'
+import {InboxReadMarker,RefreshInbox,InboxAutoRefresh} from '@/components/inbox-read-marker'
 import {AdminShell} from '@/components/admin-shell'
 import {requireSuperAdmin} from '@/lib/auth'
 export const dynamic='force-dynamic'
@@ -10,6 +10,12 @@ export const metadata={title:'2TBR CRM | Inbox',robots:{index:false,follow:false
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 type Person={display_name?:string;supplied_phone?:string}
 type Identity={channel?:string;contact_id?:string;crm_contacts?:Person|Person[]}
+async function inboxStamp(){
+ 'use server'
+ const {supabase:db}=await requireSuperAdmin()
+ const {data,error}=await db.from('crm_messages').select('id,received_at').eq('direction','inbound').order('received_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle()
+ return error?null:data?data.received_at+':'+data.id:'empty'
+}
 async function markRead(conversation:string,ids:string[]){
  'use server'
  const {supabase:db}=await requireSuperAdmin()
@@ -63,6 +69,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  const chosen=selection.data??undefined
  const href=(f=filter,ch=channel,p=page,id=chosen?.id,h=1)=>'/inbox?'+new URLSearchParams({filter:f,channel:ch,page:String(p),...(id?{conversation:id,history:String(h)}:{})}).toString()
  const queue=(result.data??[]) as Queue[]
+ const stamp=await inboxStamp()
  const identity=(c:typeof chosen)=>{const a=c?.crm_identities;return (Array.isArray(a)?a[0]:a) as unknown as Identity|null}
  const selected=identity(chosen)
  const [messages,leads,replyStatus,outbound]=await Promise.all([
@@ -86,7 +93,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  return <AdminShell><div className="grid gap-5">
  <header className="card"><p className="card-title">2TBR · Customer conversations</p><h1 className="text-3xl font-black">Unified inbox</h1><p className="muted mt-2">Incoming text messages from authorized Meta business assets appear here after webhook configuration. Owner-initiated replies require a connected sending account and an open service window. No automatic outbound replies or order creation. An enquiry is not a confirmed order.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="btn-primary" href="/orders">Create manual order</Link><Link className="btn-secondary" href="/leads">Lead pipeline</Link></div></header>
  {sp.reply&&notices[sp.reply]&&<p role="status" className="notice">{notices[sp.reply]}</p>}
- <section className="card"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="section-title">Conversations</h2><RefreshInbox/></div>
+ <section className="card"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="section-title">Conversations</h2><RefreshInbox/></div>{stamp!==null&&<InboxAutoRefresh stamp={stamp} selected={!!chosen} check={inboxStamp}/>}
  <p className="muted mt-2">Read status is internal to CRM. Replied means an accepted CRM reply, not confirmed recipient delivery. Replies sent outside CRM are not tracked.</p>
  <div className="flex flex-wrap gap-2 mt-3">{filters.map(([f,label],i)=><Link key={f} prefetch={false} href={href(f,channel,1)} className={filter===f?'btn-primary':'btn-secondary'}>{label} ({counts[i]?.error?'—':counts[i]?.count??0})</Link>)}</div>
  <div className="flex flex-wrap gap-2 mt-3">{[['all','All channels'],['whatsapp','WhatsApp'],['messenger','Messenger']].map(([ch,label])=><Link key={ch} prefetch={false} href={href(filter,ch,1)} className={channel===ch?'btn-primary':'btn-secondary'}>{label}</Link>)}</div>
