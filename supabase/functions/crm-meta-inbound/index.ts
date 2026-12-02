@@ -1,6 +1,9 @@
 // Meta inbound text only. No outbound sends, order creation or payment operations.
 const env=(k:string)=>Deno.env.get(k)||"";
 const encoder=new TextEncoder();
+const numericId=(v:unknown):v is string=>typeof v==="string"&&/^\d{1,64}$/.test(v);
+const scopedId=(v:unknown):v is string=>typeof v==="string"&&/^[A-Z]{2}\.[A-Za-z0-9]{1,128}$/.test(v);
+const whatsappSender=(m:Record<string,unknown>)=>numericId(m.from)?m.from:scopedId(m.from_user_id)?m.from_user_id:scopedId(m.from)?m.from:"";
 const response=(status:number,body:string)=>new Response(body,{status,headers:{"Cache-Control":"no-store","Content-Type":"text/plain"}});
 Deno.serve(async(req)=>{
  try{
@@ -26,13 +29,13 @@ Deno.serve(async(req)=>{
  if(!await crypto.subtle.verify("HMAC",key,supplied,bytes))return response(401,"Invalid signature");
  const data=JSON.parse(new TextDecoder().decode(bytes));
  const items:{sender:string;id:string;body:string;ms:number}[]=[];
- const stats={changes:0,matched:0,unmatched:0,inbound:0,text:0,invalid:0,stored:0,replayed:0};
+ const stats={changes:0,matched:0,unmatched:0,inbound:0,text:0,invalid:0,invalidSender:0,invalidMessage:0,invalidBody:0,invalidTime:0,stored:0,replayed:0};
  if(channel==="whatsapp"){
  if(data.object!=="whatsapp_business_account")return response(400,"Wrong object");
  for(const entry of data.entry??[])for(const change of entry.changes??[]){
  const v=change.value;if(change.field!=="messages")continue;
  stats.changes++;if(String(v?.metadata?.phone_number_id)!==account){stats.unmatched++;continue;}stats.matched++;
- for(const m of v.messages??[]){stats.inbound++;if(m.type==="text"&&typeof m.text?.body==="string"){stats.text++;items.push({sender:String(m.from),id:String(m.id),body:m.text.body,ms:Number(m.timestamp)*1000});}}
+ for(const m of v.messages??[]){stats.inbound++;if(m.type==="text"&&typeof m.text?.body==="string"){stats.text++;items.push({sender:whatsappSender(m),id:String(m.id),body:m.text.body,ms:Number(m.timestamp)*1000});}}
  }
  }else{
  if(data.object!=="page")return response(400,"Wrong object");
@@ -42,7 +45,11 @@ Deno.serve(async(req)=>{
  const db=env("SUPABASE_URL"),keyServer=env("SUPABASE_SERVICE_ROLE_KEY");
  if(!db||!keyServer)return response(503,"Storage unavailable");
  for(const item of items){
- if(!/^\d{1,64}$/.test(item.sender)||!item.id||item.id==="undefined"||item.id.length>255||!item.body.trim()||item.body.length>16000||!Number.isFinite(item.ms)||item.ms<0||item.ms>8640000000000000){stats.invalid++;continue;}
+ const validSender=numericId(item.sender)||(channel==="whatsapp"&&scopedId(item.sender));
+ const validMessage=!!item.id&&item.id!=="undefined"&&item.id!=="null"&&item.id.length<=255;
+ const validBody=!!item.body.trim()&&item.body.length<=16000;
+ const validTime=Number.isFinite(item.ms)&&item.ms>=0&&item.ms<=8640000000000000;
+ if(!validSender||!validMessage||!validBody||!validTime){stats.invalid++;if(!validSender)stats.invalidSender++;if(!validMessage)stats.invalidMessage++;if(!validBody)stats.invalidBody++;if(!validTime)stats.invalidTime++;continue;}
  const r=await fetch(db+"/rest/v1/rpc/crm_ingest_meta_text",{method:"POST",headers:{apikey:keyServer,Authorization:"Bearer "+keyServer,"Content-Type":"application/json"},body:JSON.stringify({p_channel:channel,p_account:account,p_sender:item.sender,p_message:item.id,p_body:item.body,p_occurred:new Date(item.ms).toISOString()})});
  if(!r.ok){if(channel==="whatsapp")console.log(JSON.stringify({event:"crm_wa_diagnostic",stage:"storage_error",status:r.status,...stats}));return response(503,"Storage unavailable");}
  if(channel==="whatsapp"){const accepted=await r.json();if(accepted===true)stats.stored++;else if(accepted===false)stats.replayed++;}
