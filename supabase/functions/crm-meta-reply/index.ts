@@ -1,0 +1,52 @@
+// Owner-initiated text replies only. No campaigns, templates or background sends.
+const env=(k:string)=>Deno.env.get(k)||"";
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const out=(status:number,data:unknown)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
+Deno.serve(async(req)=>{
+ if(req.method!=="POST")return out(405,{status:"method"});
+ const url=env("SUPABASE_URL"),key=env("SUPABASE_SERVICE_ROLE_KEY"),auth=req.headers.get("Authorization")||"";
+ if(!url||!key||!auth.startsWith("Bearer "))return out(401,{status:"denied"});
+ const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
+ const rpc=(name:string,body:unknown)=>fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+ let claimed:string|null=null;
+ try{
+ const user=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:auth},signal:AbortSignal.timeout(8000)});
+ if(!user.ok)return out(401,{status:"denied"});
+ const actor=(await user.json()).id;
+ if(!uuid.test(actor||""))return out(401,{status:"denied"});
+ const role=await fetch(url+"/rest/v1/user_roles?select=role&user_id=eq."+actor+"&role=eq.super_admin",{headers,signal:AbortSignal.timeout(8000)});
+ if(!role.ok||!(await role.json()).length)return out(403,{status:"denied"});
+ if(Number(req.headers.get("content-length")||0)>8000)return out(413,{status:"too_large"});
+ const raw=await req.text();if(raw.length>8000)return out(413,{status:"too_large"});
+ const b=JSON.parse(raw);
+ const available={whatsapp:!!env("CRM_WA_ACCESS_TOKEN"),messenger:!!env("CRM_FB_PAGE_ACCESS_TOKEN")};
+ if(b.action==="status")return out(200,{status:"ok",configured:available,enabled:env("CRM_REPLY_ENABLED")==="true"});
+ if(env("CRM_REPLY_ENABLED")!=="true")return out(200,{status:"disabled"});
+ if(b.action!=="reply"||!uuid.test(b.id||"")||!uuid.test(b.conversation||"")||typeof b.text!=="string"||b.text.trim().length<1||b.text.trim().length>1000||b.confirmed!==true)return out(400,{status:"invalid"});
+ const result=await fetch(url+"/rest/v1/crm_conversations?select=id,state,crm_identities(channel,account_key,external_id)&id=eq."+b.conversation,{headers,signal:AbortSignal.timeout(8000)});
+ if(!result.ok)return out(503,{status:"storage"});
+ const conv=(await result.json())[0],identity=conv?.crm_identities;
+ if(!identity||conv.state!=="open")return out(400,{status:"invalid_conversation"});
+ const channel=identity.channel;
+ if(channel!=="whatsapp"&&channel!=="messenger")return out(400,{status:"invalid_channel"});
+ const account=env(channel==="whatsapp"?"CRM_WA_ACCOUNT_ID":"CRM_FB_ACCOUNT_ID"),token=env(channel==="whatsapp"?"CRM_WA_ACCESS_TOKEN":"CRM_FB_PAGE_ACCESS_TOKEN");
+ if(!token||!/^\d{1,64}$/.test(account)||identity.account_key!==account)return out(200,{status:"not_configured"});
+ // Numeric IDs only until BSUID outbound contract is verified with the provider.
+ if(!/^\d{1,64}$/.test(identity.external_id))return out(200,{status:"unsupported_recipient"});
+ const claim=await rpc("crm_claim_reply",{p_id:b.id,p_conversation:b.conversation,p_actor:actor,p_body:b.text.trim(),p_account:account});
+ if(!claim.ok)return out(200,{status:"window_or_access"});
+ if(await claim.json()!==true)return out(200,{status:"duplicate_or_pending"});
+ claimed=b.id;
+ const payload=channel==="whatsapp"?{messaging_product:"whatsapp",recipient_type:"individual",to:identity.external_id,type:"text",text:{body:b.text.trim(),preview_url:false}}:{recipient:{id:identity.external_id},messaging_type:"RESPONSE",message:{text:b.text.trim()}};
+ const sent=await fetch("https://graph.facebook.com/v27.0/"+account+"/messages",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+ const receipt=await sent.json().catch(()=>null);
+ const id=channel==="whatsapp"?receipt?.messages?.[0]?.id:receipt?.message_id;
+ const state=sent.ok&&typeof id==="string"&&id.length>=1&&id.length<=255?"accepted":sent.status>=400&&sent.status<500&&receipt?.error?"rejected":"uncertain";
+ const finished=await rpc("crm_finish_reply",{p_id:b.id,p_state:state,p_message:state==="accepted"?id:null});
+ if(!finished.ok)return out(200,{status:"uncertain"});
+ return out(200,{status:state});
+ }catch{
+ if(claimed)await rpc("crm_finish_reply",{p_id:claimed,p_state:"uncertain",p_message:null}).catch(()=>null);
+ return out(200,{status:claimed?"uncertain":"unavailable"});
+ }
+});
