@@ -7,7 +7,7 @@ export const metadata = { title: '2TBR CRM | Sales overview', robots: { index: f
 
 export default async function CRMOverview() {
   const { supabase: db } = await requireSuperAdmin()
-  const [customers, retail, joins, quotes, pending, verified, recentRetail, recentQuotes, social, socialDelivered] = await Promise.all([
+  const [customers, retail, joins, quotes, pending, verified, recentRetail, recentQuotes, social, socialDelivered, recentSocial] = await Promise.all([
     db.from('profiles').select('id', { count: 'exact', head: true }).not('onboarding_completed_at', 'is', null),
     db.from('launch_orders').select('id', { count: 'exact', head: true }),
     db.from('simple_sale_cycle_members').select('customer_id', { count: 'exact', head: true }),
@@ -16,8 +16,9 @@ export default async function CRMOverview() {
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).not('payment_verified_at', 'is', null),
     db.from('launch_orders').select('id,customer_id,status,payment_status,created_at').order('created_at', { ascending: false }).limit(25),
     db.from('simple_sale_cycle_quotes').select('id,customer_id,cycle_id,status,created_at,order_id').order('created_at', { ascending: false }).limit(25),
-    db.from('crm_manual_orders').select('id',{count:'exact',head:true}),
-    db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('status','delivered')
+    db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('is_test',false),
+    db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('status','delivered').eq('is_test',false),
+    db.from('crm_manual_orders').select('id,source,status,payment_status,created_at').eq('is_test',false).order('created_at',{ascending:false}).limit(25)
   ])
   const count = (result: { count: number | null; error: unknown }) => result.error ? 'Unavailable' : result.count ?? 'Unavailable'
   const metrics = [
@@ -31,19 +32,20 @@ export default async function CRMOverview() {
     ['Verified Deal / Pool quotes', count(verified), 'Verified payment timestamp present; not revenue']
   ]
   const entries = [
+    ...(recentSocial.data ?? []).map(x=>({id:x.id,kind:'Social / '+x.source,status:x.status,payment:x.payment_status,date:x.created_at})),
     ...(recentRetail.data ?? []).map(x => ({ id: x.id, kind: 'Retail', status: x.status, payment: x.payment_status, date: x.created_at })),
     ...(recentQuotes.data ?? []).map(x => ({ id: x.id, kind: 'Deal / Pool quote', status: x.status, payment: 'See settlement', date: x.created_at }))
   ].sort((a,b) => b.date.localeCompare(a.date)).slice(0,25)
-  const errors = [customers,retail,joins,quotes,pending,verified,recentRetail,recentQuotes,social,socialDelivered].some(x=>x.error)
+  const errors = [customers,retail,joins,quotes,pending,verified,recentRetail,recentQuotes,social,socialDelivered,recentSocial].some(x=>x.error)
   return <AdminShell><div className="grid gap-5">
     <header className="card">
-      <p className="card-title">2TBR · CRM V1 foundation</p>
+      <p className="card-title">2TBR · CRM sales operations</p>
       <h1 className="mt-1 text-3xl font-black">Sales overview</h1>
       <p className="muted mt-2">Read-only operational records from the current sales workflow. No imported historical orders or invented channel attribution.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href="/inbox" className="btn-secondary">Unified inbox</Link>
         <Link href="/leads" className="btn-primary">Lead management</Link>
-        <Link href="/orders" className="btn-primary">Social orders</Link>
+        <Link href="/orders" className="btn-primary">Social orders</Link><a href="https://2takarbazar.com/admin/order-tracking" className="btn-secondary" target="_blank" rel="noopener noreferrer">Website order management</a>
         
         
         
@@ -55,8 +57,8 @@ export default async function CRMOverview() {
       {metrics.map(([label,value,note]) => <div key={label} className="admin-ops-stat"><p className="card-title">{label}</p><strong className="metric block">{value}</strong><p className="muted mt-1 text-xs">{note}</p></div>)}
     </section>
     <section className="card">
-      <h2 className="section-title">Recent sales activity</h2>
-      <p className="muted mt-1">Orders and quotes are separate lifecycle records. Do not sum them as sales.</p>
+      <h2 className="section-title">Unified sales activity</h2>
+      <p className="muted mt-1">Website and social orders plus deal/pool quotes. Quotes are not confirmed sales. Known CRM test orders are excluded; legacy quotes still include test history.</p>
       {!entries.length ? <p className="muted mt-3">{recentRetail.error || recentQuotes.error ? 'Activity unavailable' : 'No activity found'}</p> :
       <div className="overflow-x-auto"><table className="mt-3 w-full text-left text-sm"><thead><tr className="border-b"><th className="p-2">Type</th><th className="p-2">Record</th><th className="p-2">Status</th><th className="p-2">Payment</th><th className="p-2">Created (Dhaka)</th></tr></thead><tbody>
         {entries.map(x => <tr className="border-b" key={x.kind + x.id}><td className="p-2">{x.kind}</td><td className="p-2 font-mono">{x.id.slice(0,8)}</td><td className="p-2">{x.status}</td><td className="p-2">{x.payment}</td><td className="p-2">{new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date(x.date))}</td></tr>)}
@@ -64,7 +66,7 @@ export default async function CRMOverview() {
     </section>
     <section className="card"><h2 className="section-title">Channel readiness</h2><div className="mt-3 grid gap-2 sm:grid-cols-3">
       <div className="admin-ops-stat"><strong>Website / app</strong><p className="muted text-sm">Shared commerce records; origin attribution pending.</p></div>
-      <div className="admin-ops-stat"><strong>Messenger</strong><p className="muted text-sm">Not connected or verified.</p></div>
+      <div className="admin-ops-stat"><strong>Messenger</strong><p className="muted text-sm">Inbound test passed; public messaging and outbound approval may be pending.</p></div>
       <div className="admin-ops-stat"><strong>WhatsApp</strong><p className="muted text-sm">Not connected or verified.</p></div>
     </div></section>
   </div></AdminShell>
