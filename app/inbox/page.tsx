@@ -2,7 +2,7 @@ import Link from 'next/link'
 import {randomUUID} from 'node:crypto'
 import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
-import {InboxReadMarker} from '@/components/inbox-read-marker'
+import {InboxReadMarker,RefreshInbox} from '@/components/inbox-read-marker'
 import {AdminShell} from '@/components/admin-shell'
 import {requireSuperAdmin} from '@/lib/auth'
 export const dynamic='force-dynamic'
@@ -86,7 +86,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  return <AdminShell><div className="grid gap-5">
  <header className="card"><p className="card-title">2TBR · Customer conversations</p><h1 className="text-3xl font-black">Unified inbox</h1><p className="muted mt-2">Incoming text messages from authorized Meta business assets appear here after webhook configuration. Owner-initiated replies require a connected sending account and an open service window. No automatic outbound replies or order creation. An enquiry is not a confirmed order.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="btn-primary" href="/orders">Create manual order</Link><Link className="btn-secondary" href="/leads">Lead pipeline</Link></div></header>
  {sp.reply&&notices[sp.reply]&&<p role="status" className="notice">{notices[sp.reply]}</p>}
- <section className="card"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="section-title">Conversations</h2><Link className="btn-secondary" prefetch={false} href={href()}>Refresh inbox</Link></div>
+ <section className="card"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="section-title">Conversations</h2><RefreshInbox/></div>
  <p className="muted mt-2">Read status is internal to CRM. Replied means an accepted CRM reply, not confirmed recipient delivery. Replies sent outside CRM are not tracked.</p>
  <div className="flex flex-wrap gap-2 mt-3">{filters.map(([f,label],i)=><Link key={f} prefetch={false} href={href(f,channel,1)} className={filter===f?'btn-primary':'btn-secondary'}>{label} ({counts[i]?.error?'—':counts[i]?.count??0})</Link>)}</div>
  <div className="flex flex-wrap gap-2 mt-3">{[['all','All channels'],['whatsapp','WhatsApp'],['messenger','Messenger']].map(([ch,label])=><Link key={ch} prefetch={false} href={href(filter,ch,1)} className={channel===ch?'btn-primary':'btn-secondary'}>{label}</Link>)}</div>
