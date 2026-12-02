@@ -45,7 +45,7 @@ export default async function CRMOverview() {
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href="/inbox" className="btn-secondary">Unified inbox</Link>
         <Link href="/leads" className="btn-primary">Lead management</Link>
-        <Link href="/orders" className="btn-primary">Social orders</Link><a href="https://2takarbazar.com/admin/order-tracking" className="btn-secondary" target="_blank" rel="noopener noreferrer">Website order management</a>
+        <Link href="/orders" className="btn-primary">Social orders</Link><Link href="/website-orders" className="btn-secondary">Website order management</Link>
         
         
         
@@ -61,7 +61,7 @@ export default async function CRMOverview() {
       <p className="muted mt-1">Website and social orders plus deal/pool quotes. Quotes are not confirmed sales. Known CRM test orders are excluded; legacy quotes still include test history.</p>
       {!entries.length ? <p className="muted mt-3">{recentRetail.error || recentQuotes.error ? 'Activity unavailable' : 'No activity found'}</p> :
       <div className="overflow-x-auto"><table className="mt-3 w-full text-left text-sm"><thead><tr className="border-b"><th className="p-2">Type</th><th className="p-2">Record</th><th className="p-2">Status</th><th className="p-2">Payment</th><th className="p-2">Created (Dhaka)</th></tr></thead><tbody>
-        {entries.map(x => <tr className="border-b" key={x.kind + x.id}><td className="p-2">{x.kind}</td><td className="p-2 font-mono">{x.id.slice(0,8)}</td><td className="p-2">{x.status}</td><td className="p-2">{x.payment}</td><td className="p-2">{new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date(x.date))}</td></tr>)}
+        {entries.map(x => <tr className="border-b" key={x.kind + x.id}><td className="p-2">{x.kind}</td><td className="p-2 font-mono">{x.kind==='Retail'?<Link className="underline" href={'/website-orders?order='+x.id}>{x.id.slice(0,8)}</Link>:x.id.slice(0,8)}</td><td className="p-2">{x.status}</td><td className="p-2">{x.payment}</td><td className="p-2">{new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date(x.date))}</td></tr>)}
       </tbody></table></div>}
     </section>
     <section className="card"><h2 className="section-title">Channel readiness</h2><div className="mt-3 grid gap-2 sm:grid-cols-3">
