@@ -40,7 +40,7 @@ export default async function LeadsPage({searchParams}:{searchParams:Promise<{re
  const {supabase:db}=await requireSuperAdmin()
  const result=(await searchParams).result
  const [leadRows,counts] = await Promise.all([
-  db.from('crm_leads').select('id,source,capture_method,interest,stage,created_at,crm_contacts(display_name,supplied_phone)').order('created_at',{ascending:false}).limit(100),
+  db.from('crm_leads').select('id,source,capture_method,interest,stage,created_at,is_test,crm_contacts(display_name,supplied_phone)').eq('is_test',false).order('created_at',{ascending:false}).limit(100),
   Promise.all(stages.map(stage=>db.from('crm_leads').select('id',{count:'exact',head:true}).eq('stage',stage)))
  ])
  const available=!leadRows.error && counts.every(x=>!x.error)
