@@ -26,11 +26,13 @@ Deno.serve(async(req)=>{
  if(!await crypto.subtle.verify("HMAC",key,supplied,bytes))return response(401,"Invalid signature");
  const data=JSON.parse(new TextDecoder().decode(bytes));
  const items:{sender:string;id:string;body:string;ms:number}[]=[];
+ const stats={changes:0,matched:0,unmatched:0,inbound:0,text:0,invalid:0,stored:0,replayed:0};
  if(channel==="whatsapp"){
  if(data.object!=="whatsapp_business_account")return response(400,"Wrong object");
  for(const entry of data.entry??[])for(const change of entry.changes??[]){
- const v=change.value;if(change.field!=="messages"||String(v?.metadata?.phone_number_id)!==account)continue;
- for(const m of v.messages??[]){if(m.type==="text"&&typeof m.text?.body==="string")items.push({sender:String(m.from),id:String(m.id),body:m.text.body,ms:Number(m.timestamp)*1000});}
+ const v=change.value;if(change.field!=="messages")continue;
+ stats.changes++;if(String(v?.metadata?.phone_number_id)!==account){stats.unmatched++;continue;}stats.matched++;
+ for(const m of v.messages??[]){stats.inbound++;if(m.type==="text"&&typeof m.text?.body==="string"){stats.text++;items.push({sender:String(m.from),id:String(m.id),body:m.text.body,ms:Number(m.timestamp)*1000});}}
  }
  }else{
  if(data.object!=="page")return response(400,"Wrong object");
@@ -40,10 +42,12 @@ Deno.serve(async(req)=>{
  const db=env("SUPABASE_URL"),keyServer=env("SUPABASE_SERVICE_ROLE_KEY");
  if(!db||!keyServer)return response(503,"Storage unavailable");
  for(const item of items){
- if(!/^\d{1,64}$/.test(item.sender)||!item.id||item.id==="undefined"||item.id.length>255||!item.body.trim()||item.body.length>16000||!Number.isFinite(item.ms)||item.ms<0||item.ms>8640000000000000)continue;
+ if(!/^\d{1,64}$/.test(item.sender)||!item.id||item.id==="undefined"||item.id.length>255||!item.body.trim()||item.body.length>16000||!Number.isFinite(item.ms)||item.ms<0||item.ms>8640000000000000){stats.invalid++;continue;}
  const r=await fetch(db+"/rest/v1/rpc/crm_ingest_meta_text",{method:"POST",headers:{apikey:keyServer,Authorization:"Bearer "+keyServer,"Content-Type":"application/json"},body:JSON.stringify({p_channel:channel,p_account:account,p_sender:item.sender,p_message:item.id,p_body:item.body,p_occurred:new Date(item.ms).toISOString()})});
- if(!r.ok)return response(503,"Storage unavailable");
+ if(!r.ok){if(channel==="whatsapp")console.log(JSON.stringify({event:"crm_wa_diagnostic",stage:"storage_error",status:r.status,...stats}));return response(503,"Storage unavailable");}
+ if(channel==="whatsapp"){const accepted=await r.json();if(accepted===true)stats.stored++;else if(accepted===false)stats.replayed++;}
  }
+ if(channel==="whatsapp")console.log(JSON.stringify({event:"crm_wa_diagnostic",stage:"complete",...stats}));
  return response(200,"EVENT_RECEIVED");
  }catch{return response(400,"Invalid request");}
 });
