@@ -41,3 +41,10 @@ export async function reviewLaunchOrder(fd:FormData){
  revalidatePath('/');revalidatePath('/admin/launch-orders');revalidatePath('/account/orders')
  redirect('/admin/launch-orders'+(error?'?error='+encodeURIComponent(error.message):''))
 }
+
+export async function selectLaunchCod(fd:FormData){
+ const id=value(fd,'order_id');if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||fd.get('confirmed')!=='on')redirect('/account/orders')
+ const db=await createClient();const {error}=await db.rpc('launch_customer_select_cod',{p_order:id})
+ revalidatePath('/launch-orders/'+id);revalidatePath('/account/orders')
+ redirect('/launch-orders/'+id+(error?'?error='+encodeURIComponent('Payment choice not accepted. Refresh the order and contact support if needed.') :''))
+}
