@@ -21,27 +21,29 @@ Deno.serve(async(req)=>{
  const b=JSON.parse(raw);
  const available={whatsapp:!!env("CRM_WA_ACCESS_TOKEN"),messenger:!!env("CRM_FB_PAGE_ACCESS_TOKEN")};
  if(b.action==="status"){
- const token=env("CRM_FB_PAGE_ACCESS_TOKEN"),account=env("CRM_FB_ACCOUNT_ID"),secret=env("CRM_FB_APP_SECRET");
- let verification="missing_token";
+ const token=env("CRM_FB_PAGE_ACCESS_TOKEN").trim(),account=env("CRM_FB_ACCOUNT_ID"),secret=env("CRM_FB_APP_SECRET");
+ let verification="missing_token",code:number|null=null,subcode:number|null=null,http:number|null=null;
  if(token){
   verification="unavailable";
   try{
    if(account!=="222348314286085")verification="wrong_account_configuration";
-   else {
-    const page=await fetch("https://graph.facebook.com/v27.0/me?fields=id",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(4000)});
-    const p=await page.json().catch(()=>null);
-    if(!page.ok)verification="page_token_rejected";
-    else if(p?.id!==account)verification="page_mismatch";
-    else if(!secret)verification="page_match_app_check_pending";
-    else {
-     const debug=await fetch("https://graph.facebook.com/v27.0/debug_token?input_token="+encodeURIComponent(token),{headers:{Authorization:"Bearer 1045346711927869|"+secret},signal:AbortSignal.timeout(4000)});
-     const d=(await debug.json().catch(()=>null))?.data;
-     verification=debug.ok&&d?.is_valid===true&&String(d.app_id)==="1045346711927869"&&d.type==="PAGE"&&Array.isArray(d.scopes)&&d.scopes.includes("pages_messaging")?"verified":debug.ok?"token_scope_or_app_mismatch":"app_check_unavailable";
-    }
+   else if(!secret)verification="app_secret_missing";
+   else{
+    const debug=await fetch("https://graph.facebook.com/v27.0/debug_token?input_token="+encodeURIComponent(token),{headers:{Authorization:"Bearer 1045346711927869|"+secret},signal:AbortSignal.timeout(5000)});
+    http=debug.status;
+    const result=await debug.json().catch(()=>null),d=result?.data,e=result?.error??d?.error;
+    code=Number.isInteger(e?.code)?e.code:null;subcode=Number.isInteger(e?.error_subcode)?e.error_subcode:null;
+    if(!debug.ok)verification="debug_request_rejected";
+    else if(d?.is_valid!==true)verification="invalid_token";
+    else if(String(d.app_id)!=="1045346711927869"||String(d.type).toUpperCase()!=="PAGE")verification="app_or_type_mismatch";
+    else if(String(d.profile_id)!==account)verification="page_mismatch";
+    else if(!Array.isArray(d.scopes)||!d.scopes.includes("pages_messaging"))verification="missing_messaging_scope";
+    else if(Number(d.data_access_expires_at)>0&&Number(d.data_access_expires_at)<=Date.now()/1000)verification="data_access_expired";
+    else verification="verified";
    }
   }catch{verification="unavailable"}
  }
- console.log(JSON.stringify({event:"crm_messenger_token_check",verification,enabled:env("CRM_REPLY_ENABLED")==="true"}));
+ console.log(JSON.stringify({event:"crm_messenger_token_check",verification,code,subcode,http,enabled:env("CRM_REPLY_ENABLED")==="true"}));
  return out(200,{status:"ok",configured:{...available,messenger:verification==="verified"},messengerVerification:verification,enabled:env("CRM_REPLY_ENABLED")==="true"});
  }
  if(env("CRM_REPLY_ENABLED")!=="true")return out(200,{status:"disabled"});
