@@ -20,7 +20,30 @@ Deno.serve(async(req)=>{
  const raw=await req.text();if(raw.length>8000)return out(413,{status:"too_large"});
  const b=JSON.parse(raw);
  const available={whatsapp:!!env("CRM_WA_ACCESS_TOKEN"),messenger:!!env("CRM_FB_PAGE_ACCESS_TOKEN")};
- if(b.action==="status")return out(200,{status:"ok",configured:available,enabled:env("CRM_REPLY_ENABLED")==="true"});
+ if(b.action==="status"){
+ const token=env("CRM_FB_PAGE_ACCESS_TOKEN"),account=env("CRM_FB_ACCOUNT_ID"),secret=env("CRM_FB_APP_SECRET");
+ let verification="missing_token";
+ if(token){
+  verification="unavailable";
+  try{
+   if(account!=="222348314286085")verification="wrong_account_configuration";
+   else {
+    const page=await fetch("https://graph.facebook.com/v27.0/me?fields=id",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(4000)});
+    const p=await page.json().catch(()=>null);
+    if(!page.ok)verification="page_token_rejected";
+    else if(p?.id!==account)verification="page_mismatch";
+    else if(!secret)verification="page_match_app_check_pending";
+    else {
+     const debug=await fetch("https://graph.facebook.com/v27.0/debug_token?input_token="+encodeURIComponent(token),{headers:{Authorization:"Bearer 1045346711927869|"+secret},signal:AbortSignal.timeout(4000)});
+     const d=(await debug.json().catch(()=>null))?.data;
+     verification=debug.ok&&d?.is_valid===true&&String(d.app_id)==="1045346711927869"&&d.type==="PAGE"&&Array.isArray(d.scopes)&&d.scopes.includes("pages_messaging")?"verified":debug.ok?"token_scope_or_app_mismatch":"app_check_unavailable";
+    }
+   }
+  }catch{verification="unavailable"}
+ }
+ console.log(JSON.stringify({event:"crm_messenger_token_check",verification,enabled:env("CRM_REPLY_ENABLED")==="true"}));
+ return out(200,{status:"ok",configured:{...available,messenger:verification==="verified"},messengerVerification:verification,enabled:env("CRM_REPLY_ENABLED")==="true"});
+ }
  if(env("CRM_REPLY_ENABLED")!=="true")return out(200,{status:"disabled"});
  if(b.action!=="reply"||!uuid.test(b.id||"")||!uuid.test(b.conversation||"")||typeof b.text!=="string"||b.text.trim().length<1||b.text.trim().length>1000||b.confirmed!==true)return out(400,{status:"invalid"});
  const result=await fetch(url+"/rest/v1/crm_conversations?select=id,state,crm_identities(channel,account_key,external_id)&id=eq."+b.conversation,{headers,signal:AbortSignal.timeout(8000)});
