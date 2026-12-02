@@ -50,6 +50,9 @@ Deno.serve(async(req)=>{
  const validBody=!!item.body.trim()&&item.body.length<=16000;
  const validTime=Number.isFinite(item.ms)&&item.ms>=0&&item.ms<=8640000000000000;
  if(!validSender||!validMessage||!validBody||!validTime){stats.invalid++;if(!validSender)stats.invalidSender++;if(!validMessage)stats.invalidMessage++;if(!validBody)stats.invalidBody++;if(!validTime)stats.invalidTime++;continue;}
+ if(channel==="messenger"&&env("CRM_FB_PAGE_ACCESS_TOKEN")){
+ try{const profile=await fetch("https://graph.facebook.com/v27.0/"+item.sender+"?fields=first_name,last_name",{headers:{Authorization:"Bearer "+env("CRM_FB_PAGE_ACCESS_TOKEN")},signal:AbortSignal.timeout(1800)});if(profile.ok){const p=await profile.json();item.name=[p.first_name,p.last_name].filter(x=>typeof x==="string").join(" ").trim().slice(0,120)||undefined;}}catch{/* Profile lookup is optional; always persist valid message. */}
+ }
  const r=await fetch(db+"/rest/v1/rpc/crm_ingest_meta_profile",{method:"POST",headers:{apikey:keyServer,Authorization:"Bearer "+keyServer,"Content-Type":"application/json"},body:JSON.stringify({p_channel:channel,p_account:account,p_sender:item.sender,p_message:item.id,p_body:item.body,p_occurred:new Date(item.ms).toISOString(),p_name:item.name??null,p_phone:item.phone??null})});
  if(!r.ok){if(channel==="whatsapp")console.log(JSON.stringify({event:"crm_wa_diagnostic",stage:"storage_error",status:r.status,...stats}));return response(503,"Storage unavailable");}
  if(channel==="whatsapp"){const accepted=await r.json();if(accepted===true)stats.stored++;else if(accepted===false)stats.replayed++;}
