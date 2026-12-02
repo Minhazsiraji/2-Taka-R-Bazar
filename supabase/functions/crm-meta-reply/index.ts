@@ -2,6 +2,34 @@
 const env=(k:string)=>Deno.env.get(k)||"";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const out=(status:number,data:unknown)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
+async function verifyWhatsApp(){
+ const token=env("CRM_WA_ACCESS_TOKEN").trim(),account=env("CRM_WA_ACCOUNT_ID"),secret=env("CRM_WA_APP_SECRET");
+ let verification="missing_token",code:number|null=null,http:number|null=null;
+ try{
+ if(token){
+ if(account!=="1285058724701694")verification="wrong_account_configuration";
+ else if(!secret)verification="app_secret_missing";
+ else{
+ const debug=await fetch("https://graph.facebook.com/v27.0/debug_token?input_token="+encodeURIComponent(token),{headers:{Authorization:"Bearer 1045346711927869|"+secret},signal:AbortSignal.timeout(5000)});
+ const result=await debug.json().catch(()=>null),d=result?.data,e=result?.error??d?.error;
+ http=debug.status;code=Number.isInteger(e?.code)?e.code:null;
+ if(!debug.ok||d?.is_valid!==true)verification="invalid_token";
+ else if(String(d.app_id)!=="1045346711927869")verification="app_mismatch";
+ else if(String(d.user_id)!=="61596911531232")verification="system_user_mismatch";
+ else if(!Array.isArray(d.scopes)||!d.scopes.includes("whatsapp_business_messaging")||!d.scopes.includes("whatsapp_business_management"))verification="missing_scope";
+ else if([d.expires_at,d.data_access_expires_at].some(x=>Number(x)>0&&Number(x)<=Date.now()/1000))verification="expired";
+ else{
+ const phone=await fetch("https://graph.facebook.com/v27.0/"+account+"?fields=id,display_phone_number",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(5000)});
+ const p=await phone.json().catch(()=>null);
+ http=phone.status;code=Number.isInteger(p?.error?.code)?p.error.code:null;
+ verification=!phone.ok?"phone_access_rejected":String(p?.id)===account&&String(p?.display_phone_number??"").replace(/[^0-9]/g,"")==="8801636057402"?"verified":"phone_mismatch";
+ }
+ }
+ }
+ }catch{verification="unavailable"}
+ console.log(JSON.stringify({event:"crm_whatsapp_token_check",verification,code,http,enabled:env("CRM_REPLY_ENABLED")==="true"}));
+ return verification;
+}
 Deno.serve(async(req)=>{
  if(req.method!=="POST")return out(405,{status:"method"});
  const url=env("SUPABASE_URL"),key=env("SUPABASE_SERVICE_ROLE_KEY"),auth=req.headers.get("Authorization")||"";
@@ -44,7 +72,8 @@ Deno.serve(async(req)=>{
   }catch{verification="unavailable"}
  }
  console.log(JSON.stringify({event:"crm_messenger_token_check",verification,code,subcode,http,enabled:env("CRM_REPLY_ENABLED")==="true"}));
- return out(200,{status:"ok",configured:{...available,messenger:verification==="verified"},messengerVerification:verification,enabled:env("CRM_REPLY_ENABLED")==="true"});
+ const waVerification=await verifyWhatsApp();
+ return out(200,{status:"ok",configured:{...available,whatsapp:waVerification==="verified",messenger:verification==="verified"},whatsappVerification:waVerification,messengerVerification:verification,enabled:env("CRM_REPLY_ENABLED")==="true"});
  }
  if(env("CRM_REPLY_ENABLED")!=="true")return out(200,{status:"disabled"});
  if(b.action!=="reply"||!uuid.test(b.id||"")||!uuid.test(b.conversation||"")||typeof b.text!=="string"||b.text.trim().length<1||b.text.trim().length>1000||b.confirmed!==true)return out(400,{status:"invalid"});
@@ -54,8 +83,9 @@ Deno.serve(async(req)=>{
  if(!identity||conv.state!=="open")return out(400,{status:"invalid_conversation"});
  const channel=identity.channel;
  if(channel!=="whatsapp"&&channel!=="messenger")return out(400,{status:"invalid_channel"});
- const account=env(channel==="whatsapp"?"CRM_WA_ACCOUNT_ID":"CRM_FB_ACCOUNT_ID"),token=env(channel==="whatsapp"?"CRM_WA_ACCESS_TOKEN":"CRM_FB_PAGE_ACCESS_TOKEN");
+ const account=env(channel==="whatsapp"?"CRM_WA_ACCOUNT_ID":"CRM_FB_ACCOUNT_ID"),token=env(channel==="whatsapp"?"CRM_WA_ACCESS_TOKEN":"CRM_FB_PAGE_ACCESS_TOKEN").trim();
  if(!token||!/^\d{1,64}$/.test(account)||identity.account_key!==account)return out(200,{status:"not_configured"});
+ if(channel==="whatsapp"&&await verifyWhatsApp()!=="verified")return out(200,{status:"not_configured"});
  // Numeric IDs only until BSUID outbound contract is verified with the provider.
  if(!/^\d{1,64}$/.test(identity.external_id))return out(200,{status:"unsupported_recipient"});
  const claim=await rpc("crm_claim_reply",{p_id:b.id,p_conversation:b.conversation,p_actor:actor,p_body:b.text.trim(),p_account:account});
