@@ -1,0 +1,31 @@
+name: Cloudflare compatibility qualification
+on:
+  push:
+    branches: [cloudflare-website-staging]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  worker-qualification:
+    if: github.event_name == 'push' || github.head_ref == 'cloudflare-website-staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Existing application dependencies
+        run: npm ci
+      - name: Existing automated tests
+        run: npm test
+      - name: Cloudflare compatibility scan
+        run: npx --yes --package=vinext@1.4.7 -- vinext check
+      - name: Generate Workers adapter in disposable checkout
+        run: npx --yes --package=vinext@1.4.7 -- vinext init --platform=cloudflare --name 2tbr-website-staging --cdn-cache=none --data-cache=none --image-optimization=none
+        env:
+          CI: 'true'
+      - name: Compile Workers candidate without credentials
+        run: npm run build:vinext
+      - name: Record build output size
+        run: du -sh dist || true
