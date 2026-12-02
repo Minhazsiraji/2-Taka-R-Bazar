@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {useEffect,useState,useTransition} from 'react'
 import {useRouter} from 'next/navigation'
 export function InboxReadMarker({conversation,ids,mark}:{conversation:string;ids:string[];mark:(conversation:string,ids:string[])=>Promise<boolean>}){
  const router=useRouter(),[failed,setFailed]=useState(false)
@@ -13,3 +13,5 @@ export function InboxReadMarker({conversation,ids,mark}:{conversation:string;ids
  },[conversation,key,mark,router])
  return failed?<p role="alert" className="error">Read status could not be saved. Refresh and try again.</p>:null
 }
+
+export function RefreshInbox(){const router=useRouter(),[pending,start]=useTransition();return <button type="button" disabled={pending} className="btn-secondary" onClick={()=>start(()=>router.refresh())}>{pending?'Refreshing…':'Refresh inbox'}</button>}
