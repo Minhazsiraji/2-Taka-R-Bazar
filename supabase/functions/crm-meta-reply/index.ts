@@ -15,7 +15,8 @@ async function verifyWhatsApp(){
  http=debug.status;code=Number.isInteger(e?.code)?e.code:null;
  if(!debug.ok||d?.is_valid!==true)verification="invalid_token";
  else if(String(d.app_id)!=="1045346711927869")verification="app_mismatch";
- else if(String(d.user_id)!=="61596911531232")verification="system_user_mismatch";
+ // Meta debug_token returns the app-scoped ID confirmed in the owner token debugger.
+ else if(String(d.user_id)!=="122105039877563717")verification="system_user_mismatch";
  else if(!Array.isArray(d.scopes)||!d.scopes.includes("whatsapp_business_messaging")||!d.scopes.includes("whatsapp_business_management"))verification="missing_scope";
  else if([d.expires_at,d.data_access_expires_at].some(x=>Number(x)>0&&Number(x)<=Date.now()/1000))verification="expired";
  else{
