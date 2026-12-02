@@ -14,7 +14,7 @@ export default async function CRMOverview() {
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }),
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).eq('status', 'payment_submitted'),
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).not('payment_verified_at', 'is', null),
-    db.from('launch_orders').select('id,customer_id,status,payment_status,created_at').order('created_at', { ascending: false }).limit(25),
+    db.from('launch_orders').select('id,customer_id,status,fulfillment_stage,payment_status,created_at').order('created_at', { ascending: false }).limit(25),
     db.from('simple_sale_cycle_quotes').select('id,customer_id,cycle_id,status,created_at,order_id').order('created_at', { ascending: false }).limit(25),
     db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('is_test',false),
     db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('status','delivered').eq('is_test',false),
@@ -33,7 +33,7 @@ export default async function CRMOverview() {
   ]
   const entries = [
     ...(recentSocial.data ?? []).map(x=>({id:x.id,kind:'Social / '+x.source,status:x.status,payment:x.payment_status,date:x.created_at})),
-    ...(recentRetail.data ?? []).map(x => ({ id: x.id, kind: 'Retail', status: x.status, payment: x.payment_status, date: x.created_at })),
+    ...(recentRetail.data ?? []).map(x => ({ id: x.id, kind: 'Retail', status: x.status==='confirmed'&&x.fulfillment_stage!=='awaiting_packing'?x.fulfillment_stage:x.status, payment: x.payment_status, date: x.created_at })),
     ...(recentQuotes.data ?? []).map(x => ({ id: x.id, kind: 'Deal / Pool quote', status: x.status, payment: 'See settlement', date: x.created_at }))
   ].sort((a,b) => b.date.localeCompare(a.date)).slice(0,25)
   const errors = [customers,retail,joins,quotes,pending,verified,recentRetail,recentQuotes,social,socialDelivered,recentSocial].some(x=>x.error)
@@ -66,8 +66,8 @@ export default async function CRMOverview() {
     </section>
     <section className="card"><h2 className="section-title">Channel readiness</h2><div className="mt-3 grid gap-2 sm:grid-cols-3">
       <div className="admin-ops-stat"><strong>Website / app</strong><p className="muted text-sm">Shared commerce records; origin attribution pending.</p></div>
-      <div className="admin-ops-stat"><strong>Messenger</strong><p className="muted text-sm">Inbound test passed; public messaging and outbound approval may be pending.</p></div>
-      <div className="admin-ops-stat"><strong>WhatsApp</strong><p className="muted text-sm">Not connected or verified.</p></div>
+      <div className="admin-ops-stat"><strong>Messenger</strong><p className="muted text-sm">Inbound and outbound owner test passed; broader customer permissions require verification.</p></div>
+      <div className="admin-ops-stat"><strong>WhatsApp</strong><p className="muted text-sm">Production incoming and outgoing replies tested successfully.</p></div>
     </div></section>
   </div></AdminShell>
 }
