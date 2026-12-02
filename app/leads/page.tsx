@@ -66,6 +66,7 @@ export default async function LeadsPage({searchParams}:{searchParams:Promise<{re
     {!leadRows.data?.length?<p className="muted mt-3">No leads recorded yet.</p>:<div className="mt-3 grid gap-3">
      {leadRows.data.map(lead=>{const joined=lead.crm_contacts as unknown;const person=(Array.isArray(joined)?joined[0]:joined) as {display_name?:string; supplied_phone?:string}|null;return <article className="admin-ops-stat" key={lead.id}>
       <div className="font-bold">{person?.display_name??'Contact unavailable'}</div><div className="muted text-sm">{person?.supplied_phone??'No phone'} · {label(lead.source)} · {label(lead.capture_method)}</div><p className="mt-2 whitespace-pre-wrap break-words">{lead.interest}</p>
+      {['whatsapp','messenger','manual'].includes(lead.source)&&lead.stage!=='lost'&&<Link className="btn-primary mt-2 inline-block" href={'/orders?lead='+lead.id}>Create retail order</Link>}
       <form action={changeStage} className="mt-3 flex flex-wrap items-center gap-2"><input name="id" type="hidden" value={lead.id}/><label className="flex items-center gap-2">Stage<select name="stage" defaultValue={lead.stage} className="rounded-md border p-2">{stages.map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label><button className="btn-secondary" type="submit">Save</button></form>
      </article>})}
     </div>}
