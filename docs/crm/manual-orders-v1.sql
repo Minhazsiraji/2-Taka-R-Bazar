@@ -10,6 +10,7 @@ create table public.crm_manual_orders (
  payment_method text not null check(payment_method in ('cod','bkash')),
  status text not null default 'confirmed' check(status in ('confirmed','packing','dispatched','delivered','cancelled')),
  payment_status text not null default 'pending' check(payment_status in ('pending','verified')),
+ payment_reference text unique,
  subtotal numeric(12,2) not null check(subtotal>0),
  delivery_fee numeric(12,2) not null check(delivery_fee>=0 and delivery_fee<=10000),
  total_amount numeric(12,2) generated always as (subtotal+delivery_fee) stored,
@@ -65,7 +66,7 @@ begin
  if prior.id is not null then if prior.request_payload<>payload then raise exception 'Duplicate request with changed details';end if;return prior.id;end if;
  if not exists(select 1 from public.communities where id=p_community and active) then raise exception 'Select an active community';end if;
  if p_lead is not null then
- perform 1 from public.crm_leads where id=p_lead and source in ('whatsapp','messenger','manual') for update;
+ perform 1 from public.crm_leads where id=p_lead and source=p_source and stage<>'lost' for update;
  if not found then raise exception 'Invalid lead';end if;
  if exists(select 1 from public.crm_manual_orders where lead_id=p_lead) then raise exception 'Lead already converted';end if;
  end if;
@@ -120,7 +121,29 @@ begin
  if o.payment_method='bkash' and o.payment_status<>'verified' then raise exception 'Payment not verified';end if;
  if o.payment_method='cod' then next_payment='verified';end if;next_status='delivered';
  when 'verify_bkash' then
- if o.payment_method<>'bkash' or o.status<>'confirmed' or o.payment_status<>'pending' or p_attested is distinct from true or length(btrim(coalesce(p_note,'')))<6 then raise exception 'Confirm actual received transfer and reference';end if;
+ if o.payment_method<>'bkash' or o.status<>'confirmed' or o.payment_status<>'pending' or p_attested is distinct from true or coalesce(p_note,'') !~ '^[A-Za-z0-9/_-]{6,80};end if;
+ if exists(select 1 from public.launch_orders where payment_reference=p_note and payment_status in ('submitted','verified')) or exists(select 1 from public.simple_sale_cycle_quotes where payment_reference=p_note and status in ('payment_submitted','verified')) then raise exception 'Reference already recorded in website orders';end if;
+ next_payment='verified';
+ when 'cancel' then
+ if o.status not in ('confirmed','packing') or o.payment_status<>'pending' or length(btrim(coalesce(p_note,'')))<3 then raise exception 'Cannot cancel paid/dispatched orders; review separately';end if;
+ for r in select * from public.crm_manual_order_items where order_id=p_id order by product_id loop
+ perform pg_advisory_xact_lock(hashtextextended(r.product_id::text,71540));
+ if r.stock_source='vendor' then update public.pilot_vendor_product_listings set available_quantity=available_quantity+r.quantity where product_id=r.product_id;
+ else update public.launch_product_stock set available_quantity=available_quantity+r.quantity where product_id=r.product_id;end if;
+ if not found then raise exception 'Stock source missing; review manually';end if;
+ end loop;next_status='cancelled';
+ else raise exception 'Unknown action';
+ end case;
+ update public.crm_manual_orders set status=next_status,payment_status=next_payment,payment_reference=case when p_action='verify_bkash' then p_note else payment_reference end,updated_at=now() where id=p_id;
+ insert into public.crm_manual_order_events(order_id,action,actor,note) values(p_id,p_action,u,coalesce(p_note,''));
+end $$;
+revoke all on function private.crm_advance_manual_order(uuid,text,text,text,boolean) from public,anon,authenticated;
+grant execute on function private.crm_advance_manual_order(uuid,text,text,text,boolean) to authenticated;
+create function public.crm_advance_manual_order(p_id uuid,p_expected text,p_action text,p_note text,p_attested boolean)
+returns void language sql security invoker set search_path='' as $$select private.crm_advance_manual_order(p_id,p_expected,p_action,p_note,p_attested)$$;
+revoke all on function public.crm_advance_manual_order(uuid,text,text,text,boolean) from public,anon,authenticated;
+grant execute on function public.crm_advance_manual_order(uuid,text,text,text,boolean) to authenticated;
+ then raise exception 'Confirm actual received transfer and reference';end if;
  next_payment='verified';
  when 'cancel' then
  if o.status not in ('confirmed','packing') or o.payment_status<>'pending' or length(btrim(coalesce(p_note,'')))<3 then raise exception 'Cannot cancel paid/dispatched orders; review separately';end if;
