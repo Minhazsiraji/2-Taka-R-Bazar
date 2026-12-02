@@ -26,7 +26,7 @@ async function markUnread(f:FormData){
  const r=await db.rpc('crm_mark_inbox_unread',{p_conversation:id})
  revalidatePath('/inbox');redirect('/inbox?reply='+(r.error?'read_failed':'marked_unread'))
 }
-type Queue={id:string;state:string;channel:string;display_name:string;supplied_phone:string|null;unread_count:number;last_activity:string;preview:string|null;latest_is_test:boolean;needs_reply:boolean;replied:boolean;send_pending:boolean}
+type Queue={id:string;state:string;channel:string;display_name:string;supplied_phone:string|null;unread_count:number;last_activity:string;last_direction:string|null;preview:string|null;latest_is_test:boolean;needs_reply:boolean;replied:boolean;send_pending:boolean}
 const filters=[['all','All'],['unread','Unread'],['read','Read'],['needs_reply','Needs reply'],['replied','Replied'],['pending','Send pending']] as const
 const filterQuery=(q:any,f:string)=>f==='unread'?q.gt('unread_count',0):f==='read'?q.eq('unread_count',0):f==='needs_reply'?q.eq('needs_reply',true):f==='replied'?q.eq('replied',true):f==='pending'?q.eq('send_pending',true):q
 const colors={unread:{background:'#dbeafe',color:'#1d4ed8'},read:{background:'#f1f5f9',color:'#475569'},needs:{background:'#ffedd5',color:'#9a3412'},replied:{background:'#dcfce7',color:'#166534'},pending:{background:'#f3e8ff',color:'#6b21a8'}}
