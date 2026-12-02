@@ -28,14 +28,14 @@ Deno.serve(async(req)=>{
  const supplied=Uint8Array.from(signature.slice(7).match(/../g)!,h=>parseInt(h,16));
  if(!await crypto.subtle.verify("HMAC",key,supplied,bytes))return response(401,"Invalid signature");
  const data=JSON.parse(new TextDecoder().decode(bytes));
- const items:{sender:string;id:string;body:string;ms:number}[]=[];
+ const items:{sender:string;id:string;body:string;ms:number;name?:string;phone?:string}[]=[];
  const stats={changes:0,matched:0,unmatched:0,inbound:0,text:0,invalid:0,invalidSender:0,invalidMessage:0,invalidBody:0,invalidTime:0,stored:0,replayed:0};
  if(channel==="whatsapp"){
  if(data.object!=="whatsapp_business_account")return response(400,"Wrong object");
  for(const entry of data.entry??[])for(const change of entry.changes??[]){
  const v=change.value;if(change.field!=="messages")continue;
  stats.changes++;if(String(v?.metadata?.phone_number_id)!==account){stats.unmatched++;continue;}stats.matched++;
- for(const m of v.messages??[]){stats.inbound++;if(m.type==="text"&&typeof m.text?.body==="string"){stats.text++;items.push({sender:whatsappSender(m),id:String(m.id),body:m.text.body,ms:Number(m.timestamp)*1000});}}
+ for(const m of v.messages??[]){stats.inbound++;if(m.type==="text"&&typeof m.text?.body==="string"){stats.text++;const sender=whatsappSender(m);const contact=(v.contacts??[]).find((x:Record<string,unknown>)=>x.wa_id===sender||x.user_id===sender);const name=typeof contact?.profile?.name==="string"?contact.profile.name.trim().slice(0,120):undefined;const phone=/^8801[3-9][0-9]{8}$/.test(sender)?"+"+sender:undefined;items.push({sender,id:String(m.id),body:m.text.body,ms:Number(m.timestamp)*1000,name,phone});}}
  }
  }else{
  if(data.object!=="page")return response(400,"Wrong object");
@@ -50,7 +50,7 @@ Deno.serve(async(req)=>{
  const validBody=!!item.body.trim()&&item.body.length<=16000;
  const validTime=Number.isFinite(item.ms)&&item.ms>=0&&item.ms<=8640000000000000;
  if(!validSender||!validMessage||!validBody||!validTime){stats.invalid++;if(!validSender)stats.invalidSender++;if(!validMessage)stats.invalidMessage++;if(!validBody)stats.invalidBody++;if(!validTime)stats.invalidTime++;continue;}
- const r=await fetch(db+"/rest/v1/rpc/crm_ingest_meta_text",{method:"POST",headers:{apikey:keyServer,Authorization:"Bearer "+keyServer,"Content-Type":"application/json"},body:JSON.stringify({p_channel:channel,p_account:account,p_sender:item.sender,p_message:item.id,p_body:item.body,p_occurred:new Date(item.ms).toISOString()})});
+ const r=await fetch(db+"/rest/v1/rpc/crm_ingest_meta_profile",{method:"POST",headers:{apikey:keyServer,Authorization:"Bearer "+keyServer,"Content-Type":"application/json"},body:JSON.stringify({p_channel:channel,p_account:account,p_sender:item.sender,p_message:item.id,p_body:item.body,p_occurred:new Date(item.ms).toISOString(),p_name:item.name??null,p_phone:item.phone??null})});
  if(!r.ok){if(channel==="whatsapp")console.log(JSON.stringify({event:"crm_wa_diagnostic",stage:"storage_error",status:r.status,...stats}));return response(503,"Storage unavailable");}
  if(channel==="whatsapp"){const accepted=await r.json();if(accepted===true)stats.stored++;else if(accepted===false)stats.replayed++;}
  }
