@@ -71,6 +71,7 @@ begin
  if exists(select 1 from public.crm_manual_orders where lead_id=p_lead) then raise exception 'Lead already converted';end if;
  end if;
  -- Only ordinary direct retail catalog prices, never pending shared-tier prices.
+ perform 1 from public.simple_sale_offers o where o.kind='SOLO' and exists(select 1 from public.simple_sale_offer_items i where i.offer_id=o.id and i.product_id in (select (x->>'product_id')::uuid from jsonb_array_elements(p_lines)x)) order by o.id for share;
  for r in select (x->>'product_id')::uuid pid,(x->>'quantity')::integer qty,(x->>'unit_price')::numeric expected from jsonb_array_elements(p_lines)x order by 1 loop
  if r.qty is null or r.qty not between 1 and 100 or r.expected is null or r.expected::text in ('NaN','Infinity','-Infinity') then raise exception 'Invalid quantity or price';end if;
  perform pg_advisory_xact_lock(hashtextextended(r.pid::text,71540));
