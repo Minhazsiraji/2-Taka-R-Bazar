@@ -1,13 +1,5 @@
-node_modules
-.next
-.env
-.env.local
-.env.*.local
-.vercel
-coverage
-.DS_Store
-*.log
-
+node_modules/
+.next/
+.env*
+!.env.example
 *.tsbuildinfo
-
-artifacts/public-app/

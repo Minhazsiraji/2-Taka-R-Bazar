@@ -1,9 +1,0 @@
-/* Pool route-safe rules. Layout belongs to the shared customer experience layer. */
-
-.pool-view:has(section[id^="pool-"]:target) section[id^="pool-"]:not(:target) {
-  display: none !important;
-}
-
-.pool-view section[id^="pool-"]:target {
-  scroll-margin-top: 5.5rem;
-}
