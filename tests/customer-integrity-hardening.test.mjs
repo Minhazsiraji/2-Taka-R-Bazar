@@ -40,4 +40,5 @@ test('browser hardening restores long HSTS and adds a restrictive CSP baseline',
   assert.match(config,/object-src 'none'/)
   assert.match(config,/frame-ancestors 'none'/)
   assert.match(config,/script-src-attr 'none'/)
+  assert.ok(config.includes("script-src 'self' 'unsafe-inline' https://connect.facebook.net"))
 })

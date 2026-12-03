@@ -9,7 +9,7 @@ const contentSecurityPolicy = [
   "frame-src 'self' https://www.youtube-nocookie.com",
   "media-src 'self' https://res.cloudinary.com",
   "object-src 'none'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://connect.facebook.net",
   "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
