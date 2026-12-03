@@ -11,7 +11,10 @@ export function CampaignShop({products,unavailable}:{products:PublicVendorBookin
  const filtered=products.filter(p=>[p.name,p.category,p.package_size].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  function add(p:PublicVendorBookingProduct,buy:boolean){
   const stock=Number(p.available_quantity??0)
-  const current=readLaunchCart().find(i=>i.product_id===p.product_id)
+  const cart=readLaunchCart()
+  if(cart.some(i=>i.offer_id)){setNotice('Your cart contains an existing offer. Review it before starting a direct order.');return}
+  const current=cart.find(i=>i.product_id===p.product_id)
+  if(!current&&cart.length>=6){setNotice('Choose up to six products per order.');return}
   if(stock<=0||(current&&!current.offer_id&&current.quantity>=stock)){setNotice('Available stock limit reached. Please review your cart.');return}
   if(!addLaunchItems([{product_id:p.product_id,quantity:1}])){setNotice('Your cart is full. Please review it before adding more.');return}
   setNotice(p.name+' added to your cart.')
