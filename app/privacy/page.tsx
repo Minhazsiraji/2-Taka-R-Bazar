@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { PolicyPage } from '@/components/policy-page'
+import { MetaPrivacyChoices } from '@/components/meta-tracking'
 import { SITE_URL } from '@/lib/site'
 
 export const metadata: Metadata = {
@@ -42,8 +43,8 @@ const sections = [
   {
     titleEn: 'Optional advertising measurement',
     titleBn: 'ঐচ্ছিক বিজ্ঞাপন পরিমাপ',
-    bodyEn: <p>When enabled, and only if you choose Allow, Meta Pixel and server measurement may process public shopping activity, advertising cookie identifiers, browser information and network information for ad measurement. Decline or change Privacy choices to stop future optional measurement. Shopping and checkout do not depend on consent. We do not send passwords, addresses or payment references through these browser tracking events.</p>,
-    bodyBn: <p>আপনার অনুমতি থাকলে বিজ্ঞাপন পরিমাপের জন্য Meta Pixel ও server measurement চালু হতে পারে। Privacy choices থেকে Decline করলে ভবিষ্যতের ঐচ্ছিক পরিমাপ বন্ধ হবে। কেনাকাটার জন্য এই অনুমতি বাধ্যতামূলক নয়। এসব browser tracking event-এ পাসওয়ার্ড, ঠিকানা বা পেমেন্ট রেফারেন্স পাঠানো হয় না।</p>,
+    bodyEn: <><p>Optional Meta advertising measurement is off unless you choose Allow below. Meta Pixel and server measurement may share public shopping activity, advertising cookie identifiers, browser information and IP address with Meta for ad measurement. Meta may process information outside Bangladesh. Your permission cookie lasts up to 180 days; Meta may retain event information under its own privacy policy. You can withdraw permission here at any time to stop future optional measurement. Shopping and checkout do not depend on permission. We do not send passwords, addresses or payment references through these tracking events.</p></>,
+    bodyBn: <><p>নিচে অনুমতি না দেওয়া পর্যন্ত ঐচ্ছিক Meta বিজ্ঞাপন পরিমাপ বন্ধ থাকে। অনুমতি দিলে Meta Pixel ও সার্ভারের মাধ্যমে কেনাকাটার সাধারণ কার্যক্রম, বিজ্ঞাপনের কুকি আইডি, ব্রাউজারের তথ্য ও IP ঠিকানা Meta-কে পাঠানো হতে পারে। Meta বাংলাদেশের বাইরেও তথ্য প্রক্রিয়া করতে পারে। অনুমতির কুকি সর্বোচ্চ ১৮০ দিন থাকে; Meta নিজের গোপনীয়তা নীতি অনুযায়ী ইভেন্টের তথ্য সংরক্ষণ করতে পারে। এখানে যেকোনো সময় অনুমতি প্রত্যাহার করা যায়। কেনাকাটার জন্য অনুমতি বাধ্যতামূলক নয়। পাসওয়ার্ড, ঠিকানা ও পেমেন্ট রেফারেন্স এসব ইভেন্টে পাঠানো হয় না।</p><MetaPrivacyChoices /></>,
   },
   {
     titleEn: 'Retention and account records',
