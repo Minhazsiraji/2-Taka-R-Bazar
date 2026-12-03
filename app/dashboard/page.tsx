@@ -10,12 +10,12 @@ export default async function CRMOverview() {
   const [customers, retail, joins, quotes, pending, verified, recentRetail, recentQuotes, social, socialDelivered, recentSocial] = await Promise.all([
     db.from('profiles').select('id', { count: 'exact', head: true }).not('onboarding_completed_at', 'is', null),
     db.from('launch_orders').select('id', { count: 'exact', head: true }).eq('is_test',false),
-    db.from('simple_sale_cycle_members').select('customer_id', { count: 'exact', head: true }),
-    db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }),
-    db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).eq('status', 'payment_submitted'),
-    db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).not('payment_verified_at', 'is', null),
+    db.from('simple_sale_cycle_members').select('customer_id', { count: 'exact', head: true }).eq('is_test',false),
+    db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).eq('is_test',false),
+    db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).eq('is_test',false).eq('status', 'payment_submitted'),
+    db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).eq('is_test',false).not('payment_verified_at', 'is', null),
     db.from('launch_orders').select('id,customer_id,status,fulfillment_stage,payment_status,created_at').eq('is_test',false).order('created_at', { ascending: false }).limit(25),
-    db.from('simple_sale_cycle_quotes').select('id,customer_id,cycle_id,status,created_at,order_id').order('created_at', { ascending: false }).limit(25),
+    db.from('simple_sale_cycle_quotes').select('id,customer_id,cycle_id,status,created_at,order_id').eq('is_test',false).order('created_at', { ascending: false }).limit(25),
     db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('is_test',false),
     db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('status','delivered').eq('is_test',false),
     db.from('crm_manual_orders').select('id,source,status,payment_status,created_at').eq('is_test',false).order('created_at',{ascending:false}).limit(25)
@@ -58,7 +58,7 @@ export default async function CRMOverview() {
     </section>
     <section className="card">
       <h2 className="section-title">Unified sales activity</h2>
-      <p className="muted mt-1">Website and social orders plus deal/pool quotes. Quotes are not confirmed sales. Known CRM test orders are excluded; legacy quotes still include test history.</p>
+      <p className="muted mt-1">Website and social orders plus deal/pool quotes. Quotes are not confirmed sales. Known CRM test orders are excluded; known shared test quotes excluded.</p>
       {!entries.length ? <p className="muted mt-3">{recentRetail.error || recentQuotes.error ? 'Activity unavailable' : 'No activity found'}</p> :
       <div className="overflow-x-auto"><table className="mt-3 w-full text-left text-sm"><thead><tr className="border-b"><th className="p-2">Type</th><th className="p-2">Record</th><th className="p-2">Status</th><th className="p-2">Payment</th><th className="p-2">Created (Dhaka)</th></tr></thead><tbody>
         {entries.map(x => <tr className="border-b" key={x.kind + x.id}><td className="p-2">{x.kind}</td><td className="p-2 font-mono">{x.kind==='Retail'?<Link className="underline" href={'/website-orders?order='+x.id}>{x.id.slice(0,8)}</Link>:x.id.slice(0,8)}</td><td className="p-2">{x.status}</td><td className="p-2">{x.payment}</td><td className="p-2">{new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date(x.date))}</td></tr>)}
