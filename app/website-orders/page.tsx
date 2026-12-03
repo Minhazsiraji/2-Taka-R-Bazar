@@ -3,6 +3,7 @@ import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
 import {AdminShell} from '@/components/admin-shell'
 import {requireSuperAdmin} from '@/lib/auth'
+import {sendVerifiedWebsiteNotice} from '@/lib/verified-website-notices'
 export const dynamic='force-dynamic'
 export const metadata={title:'2TBR CRM | Website orders'}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -14,8 +15,9 @@ async function advance(form:FormData){
  const id=String(form.get('id')??''),expected=String(form.get('expected')??''),action=String(form.get('action')??''),note=String(form.get('note')??'').trim()
  if(!uuid.test(id)||!['select_cod','packing','packed','dispatched','delivered'].includes(action)||!Object.hasOwn(labels,expected)||note.length>500||form.get('attested')!=='on')redirect('/website-orders?result=invalid')
  const r=await db.rpc('launch_advance_fulfillment',{p_order:id,p_expected:expected,p_action:action,p_note:note,p_attested:true})
+ const notice=r.error?'not_attempted':await sendVerifiedWebsiteNotice(db,'order',id,action==='select_cod'?'cod_selected':action)
  revalidatePath('/website-orders');revalidatePath('/dashboard')
- redirect('/website-orders?order='+id+'&result='+(r.error?'failed':'updated'))
+ redirect('/website-orders?order='+id+'&result='+(r.error?'failed':'updated')+'&notice='+encodeURIComponent(notice))
 }
 async function review(form:FormData){
  'use server'
@@ -25,15 +27,17 @@ async function review(form:FormData){
  const {data:o,error}=await db.from('launch_orders').select('id,status,payment_status,customer_id,fulfillment,delivery_fee').eq('id',id).maybeSingle()
  if(error||!o||action==='verify_payment'&&(o.customer_id===user.id||o.payment_status!=='submitted')||action==='confirm'&&(o.status!=='requested'||o.fulfillment==='pickup'&&fee!==0)||action==='cancel'&&(o.status==='cancelled'||o.payment_status!=='pending'))redirect('/website-orders?order='+id+'&result=invalid')
  const result=await db.rpc('launch_review_order',{p_order:id,p_decision:action,p_delivery_fee:action==='confirm'?fee:Number(o.delivery_fee??0),p_note:note})
+ const notice=result.error?'not_attempted':await sendVerifiedWebsiteNotice(db,'order',id,action==='confirm'?'confirmed':action==='cancel'?'cancelled':'payment_verified')
  revalidatePath('/website-orders');revalidatePath('/dashboard')
- redirect('/website-orders?order='+id+'&result='+(result.error?'failed':'updated'))
+ redirect('/website-orders?order='+id+'&result='+(result.error?'failed':'updated')+'&notice='+encodeURIComponent(notice))
 }
-export default async function WebsiteOrders({searchParams}:{searchParams:Promise<{order?:string;result?:string;archive?:string}>}){
+export default async function WebsiteOrders({searchParams}:{searchParams:Promise<{order?:string;result?:string;archive?:string;notice?:string}>}){
  const {supabase:db,user}=await requireSuperAdmin(),sp=await searchParams
  const query=db.from('launch_orders').select('id,customer_id,contact_name,contact_phone,address,fulfillment,status,payment_status,payment_reference,payment_method,fulfillment_stage,subtotal,delivery_fee,total_amount,staff_note,created_at,is_test,launch_order_items(product_name,quantity,unit_price)')
  const {data,error}=await (uuid.test(sp.order??'')?query.eq('id',sp.order!):query.eq('is_test',sp.archive==='test').order('created_at',{ascending:false}).limit(100))
  return <AdminShell><div className="grid gap-5">
  <header className="card"><p className="card-title">2TBR · Order management</p><h1 className="text-3xl font-black">Website orders</h1><p className="muted mt-2">Manage actual website/app retail records using the existing order approval and payment safeguards. Deal and Pool quotes remain separate commitments.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="btn-secondary" href="/website-orders">All website orders</Link><Link className="btn-secondary" href="/website-orders?archive=test">Archived test orders</Link><Link className="btn-secondary" href="/orders">WhatsApp &amp; Messenger orders</Link><Link className="btn-secondary" href="/dashboard">Overview</Link></div></header>
+ {sp.notice&&sp.notice!=='not_attempted'&&<p role="status" className="notice">{sp.notice==='accepted'?'Transactional chat update accepted by Meta (delivery not yet verified).':sp.notice==='uncertain'?'Order saved; chat send uncertain. Do not resend automatically.':'Order saved; chat update status: '+sp.notice+'. In-app updates remain available.'}</p>}
  {sp.result&&<p role="status" className={sp.result==='updated'?'notice':'error'}>{sp.result==='updated'?'Order updated.': 'Order change not accepted. Check agreement, payment evidence and current order status.'}</p>}
  {error?<p role="alert" className="error">Orders unavailable.</p>:!data?.length?<p className="card">No matching orders.</p>:data.map(o=><article className="card grid gap-3" key={o.id}>
  <h2 className="section-title">{o.is_test?'TEST · ':''}#{o.id.slice(0,8).toUpperCase()} · {o.contact_name}</h2><p className="muted">{o.contact_phone} · {new Date(o.created_at).toLocaleString('en-BD',{timeZone:'Asia/Dhaka'})}</p><p><strong>Delivery method:</strong> {o.fulfillment==='home_delivery'?'Home delivery':o.fulfillment==='pickup'?'Community pickup':o.fulfillment}</p><p className="whitespace-pre-wrap break-words">{o.address}</p><p><strong>{o.status==='confirmed'?labels[o.fulfillment_stage]:o.status}</strong> · Payment: {o.payment_method==='cod'?'COD':o.payment_method==='bkash'?'bKash':o.payment_method==='legacy_transfer'?'Historical transfer':'Not selected'} · {o.payment_status}</p>

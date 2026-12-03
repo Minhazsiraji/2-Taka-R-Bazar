@@ -1,0 +1,46 @@
+begin;
+do $$
+declare u uuid:=gen_random_uuid(); admin uuid; oid uuid; suffix text:=left(replace(gen_random_uuid()::text,'-',''),12); sender text:='999000'||lpad(floor(random()*1000000000000)::bigint::text,12,'0'); msg text:='ROLLBACK-NOTICE-'||gen_random_uuid()::text; r jsonb; code text; rid uuid; conv uuid; body text; b boolean;
+begin
+ select user_id into admin from public.user_roles where role='super_admin' limit 1;
+ insert into auth.users(id,email,created_at,updated_at) values(u,'rollback-notice-'||suffix||'@example.invalid',now(),now());
+ insert into public.launch_orders(customer_id,request_key,payload_hash,contact_name,contact_phone,address,fulfillment,status,subtotal,delivery_fee)
+ values(u,gen_random_uuid(),md5(suffix),'Synthetic notice fixture','01700000000','Synthetic home delivery address','home_delivery','confirmed',100,10) returning id into oid;
+ perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+ execute 'set local role authenticated';r=public.crm_customer_link('issue','messenger');code=r->>'code';
+ if code is null then raise exception 'Link code unavailable';end if;
+ execute 'reset role';execute 'set local role service_role';
+ b=public.crm_ingest_meta_profile('messenger','222348314286085',sender,msg,code,now(),null,null);
+ if b is distinct from true then raise exception 'Link ingestion failed';end if;
+ execute 'reset role';execute 'set local role authenticated';
+ if public.crm_customer_link('confirm','messenger')->>'state' is distinct from 'linked' then raise exception 'Link confirmation failed';end if;
+ if public.crm_customer_notice_preference('messenger',null)->>'enabled' is distinct from 'false' then raise exception 'Default opt-in incorrectly enabled';end if;
+ execute 'reset role';
+ perform set_config('request.jwt.claim.sub',admin::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ if public.crm_prepare_website_notice('order',oid,'confirmed')->>'state' is distinct from 'not_enabled' then raise exception 'Consent bypass';end if;
+ execute 'reset role';
+ perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ if public.crm_customer_notice_preference('messenger',true)->>'enabled' is distinct from 'true' then raise exception 'Preference update failed';end if;
+ execute 'reset role';
+ perform set_config('request.jwt.claim.sub',admin::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ if public.crm_prepare_website_notice('order',oid,'delivered')->>'state' is distinct from 'stale' then raise exception 'Premature delivery message';end if;
+ r=public.crm_prepare_website_notice('order',oid,'confirmed');
+ if r->>'state' is distinct from 'prepared' then raise exception 'Notice prep failed %',r->>'state';end if;
+ rid=(r->>'id')::uuid;conv=(r->>'conversation')::uuid;body=r->>'text';
+ if public.crm_prepare_website_notice('order',oid,'confirmed')->>'state' is distinct from 'duplicate' then raise exception 'Duplicate notice allowed';end if;
+ execute 'reset role';
+ perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+ execute 'set local role authenticated';perform public.crm_customer_notice_preference('messenger',false);execute 'reset role';
+ execute 'set local role service_role';b=public.crm_claim_reply(rid,conv,admin,body,'222348314286085');
+ if b is distinct from false then raise exception 'Revoked consent allowed at claim';end if;
+ execute 'reset role';
+ perform set_config('request.jwt.claim.sub',admin::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated')::text,true);
+ execute 'set local role authenticated';perform public.crm_finish_website_notice(rid,'accepted');execute 'reset role';
+ if not exists(select 1 from public.crm_website_notice_attempts where id=rid and state='uncertain') then raise exception 'Provider acceptance fabricated';end if;
+ if exists(select 1 from public.crm_outbound_requests where id=rid) then raise exception 'Outbound send wrongly claimed';end if;
+end $$;
+rollback;
+select 'PASS: opt-in defaults off, linked customer opt-in, current status, duplicate guard, revocation at provider claim, no fabricated acceptance; no provider transmission; rolled back' as result;

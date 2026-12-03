@@ -38,6 +38,11 @@ export default async function CRMOverview() {
   }
   const [paidWebsite,paidSocial]=await Promise.all([paidOrders('launch_orders'),paidOrders('crm_manual_orders')])
   const bdt=(n:number)=>'BDT '+n.toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2})
+  const monthParts=new Intl.DateTimeFormat('en',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit'}).formatToParts(new Date())
+  const month=monthParts.find(p=>p.type==='year')?.value+'-'+monthParts.find(p=>p.type==='month')?.value+'-01'
+  const ledger=await db.rpc('finance_integrated_report',{p_month:month})
+  const report=ledger.error?null:ledger.data
+  const accountingFields=[['Product revenue','product_revenue'],['Delivery income','delivery_income'],['Cost of goods sold','cogs'],['Operating & financing expenses','operating_and_financing_expenses'],['Profit before tax','profit_before_tax'],['Customer refunds payable','customer_refund_payable'],['Unallocated COD liability','unallocated_cod_liability'],['Closing cash ledger','cash_close']]
   const metrics = [
     ['Social orders', count(social), 'Owner-recorded WhatsApp / Messenger / manual retail orders'],
     ['Delivered social orders', count(socialDelivered), 'Actual delivery confirmed; separate from website orders'],
@@ -72,6 +77,10 @@ export default async function CRMOverview() {
     {errors && <p role="alert" className="error">Some data could not be loaded. Missing metrics are not zero; the activity list may be incomplete.</p>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Operational metrics">
       {metrics.map(([label,value,note]) => <div key={label} className="admin-ops-stat"><p className="card-title">{label}</p><strong className="metric block">{value}</strong><p className="muted mt-1 text-xs">{note}</p></div>)}
+    </section>
+    <section className="card"><h2 className="section-title">Posted accounting — current Dhaka month</h2><p className="muted">Accrual ledger, not gross order totals. Only independently posted records are recognized. Current launch and social order reconciliation gaps are flagged. Tax and after-tax profit are unavailable until configured.</p>
+    {!report?<p role="alert">Accounting report unavailable. Do not treat missing data as zero.</p>:<><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 mt-3">{accountingFields.map(([label,key])=><div className="admin-ops-stat" key={key}><p className="card-title">{label}</p><strong>{report[key]!=null&&Number.isFinite(Number(report[key]))?bdt(Number(report[key])):'Unavailable'}</strong></div>)}</div><p className="mt-3 font-bold">Source status: {report.certification==='SOURCE_RECONCILED_BEFORE_TAX'?'Reconciled before tax': 'Provisional — outstanding reconciliation'}</p>{Array.isArray(report.blockers)&&report.blockers.length>0&&<ul>{report.blockers.map((b:unknown,i:number)=><li key={i}>{String(b)}</li>)}</ul>}</>}
+    <a className="btn-secondary mt-3" href="https://2takarbazar.com/super-admin/finance-report">Open existing finance report and evidence workflow</a>
     </section>
     <section className="card"><h2 className="section-title">Delivered and paid order reconciliation</h2><p className="muted">Gross verified order totals only. Deal and Pool orders already included in website records are not counted again. Not bank balance, net revenue or profit. Returns, actual costs and accounting entries require separate reconciliation.</p>
       <div className="grid gap-3 sm:grid-cols-2 mt-3">{([['Website',paidWebsite],['Social',paidSocial]] as const).map(([label,r])=><div key={label} className="admin-ops-stat"><strong>{label}</strong>{r?<><p>Paid and delivered: {r.count}</p><p>Products: {bdt(r.goods)}</p><p>Delivery charged: {bdt(r.delivery)}</p><p className="font-bold">Gross order total: {bdt(r.total)}</p></>:<p role="alert">Unavailable: check source access or order totals.</p>}</div>)}</div>
