@@ -10,7 +10,7 @@ export const dynamic='force-dynamic'
 export const metadata={title:'2TBR CRM | Inbox',robots:{index:false,follow:false}}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 type Person={display_name?:string;supplied_phone?:string}
-type Identity={channel?:string;contact_id?:string;crm_contacts?:Person|Person[]}
+type Identity={id?:string;channel?:string;contact_id?:string;crm_contacts?:Person|Person[]}
 async function inboxStamp(){
  'use server'
  const {supabase:db}=await requireSuperAdmin()
@@ -65,7 +65,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  const [result,counts,selection]=await Promise.all([
  filterQuery(scoped(db.from('crm_inbox_queue').select('*',{count:'exact'})),filter).order('last_activity',{ascending:false}).order('id',{ascending:true}).range((page-1)*50,page*50-1),
  Promise.all(filters.map(([f])=>filterQuery(scoped(db.from('crm_inbox_queue').select('id',{count:'exact',head:true})),f))),
- uuid.test(sp.conversation??'')?db.from('crm_conversations').select('id,state,created_at,crm_identities(channel,contact_id,crm_contacts(display_name,supplied_phone))').eq('id',sp.conversation!).maybeSingle():Promise.resolve({data:null,error:null})
+ uuid.test(sp.conversation??'')?db.from('crm_conversations').select('id,state,created_at,crm_identities(id,channel,contact_id,crm_contacts(display_name,supplied_phone))').eq('id',sp.conversation!).maybeSingle():Promise.resolve({data:null,error:null})
  ])
  const chosen=selection.data??undefined
  const href=(f=filter,ch=channel,p=page,id=chosen?.id,h=1)=>'/inbox?'+new URLSearchParams({filter:f,channel:ch,page:String(p),...(id?{conversation:id,history:String(h)}:{})}).toString()
@@ -88,6 +88,10 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  const unreadIds=receipts.error?[]:inboundIds.filter(id=>!readIds.has(id))
  const selectedQueue=chosen?await db.from('crm_inbox_queue').select('last_inbound,send_pending').eq('id',chosen.id).maybeSingle():{data:null,error:null}
  const person=Array.isArray(selected?.crm_contacts)?selected.crm_contacts[0]:selected?.crm_contacts
+ const linked=selected?.id?await db.from('crm_verified_customer_links').select('profile_id').eq('identity_id',selected.id).is('revoked_at',null).maybeSingle():{data:null,error:null}
+ const connected=linked.data?.profile_id?await db.from('crm_verified_customer_links').select('identity_id,channel').eq('profile_id',linked.data.profile_id).is('revoked_at',null):{data:[],error:null}
+ const linkedOrders=linked.data?.profile_id?await db.from('launch_orders').select('id,status,payment_status,fulfillment_stage').eq('customer_id',linked.data.profile_id).eq('is_test',false).order('created_at',{ascending:false}).limit(10):{data:[],error:null}
+ const relatedConversations=connected.data?.length?await db.from('crm_conversations').select('id,identity_id').in('identity_id',connected.data.map(r=>r.identity_id)):{data:[],error:null}
  const enabled=replyStatus.data?.enabled===true&&!replyStatus.error
  const channelReady=selected?.channel==='whatsapp'?replyStatus.data?.configured?.whatsapp===true:replyStatus.data?.configured?.messenger===true
  const latestInbound=selectedQueue.data?.last_inbound?{occurred_at:selectedQueue.data.last_inbound}:null
@@ -110,6 +114,13 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  {messages.error?<p role="alert" className="error">Messages unavailable.</p>:<div className="grid gap-2 mt-3">{[...(messages.data??[])].reverse().map(m=><article key={m.id} className="admin-ops-stat" style={{borderLeft:m.direction==='inbound'&&!readIds.has(m.id)?'4px solid #2563eb':undefined}}><p className="muted text-sm">{m.is_test?'TEST · ':''}{m.direction} · {m.direction==='inbound'?(receipts.error?'Read status unknown':readIds.has(m.id)?'Read':'Unread'):'Accepted reply'} · {new Date(m.occurred_at).toLocaleString('en-BD',{timeZone:'Asia/Dhaka'})}</p><p className="whitespace-pre-wrap break-words">{m.body??''}</p></article>)}</div>}
  <div className="mt-4 grid gap-3">
  <h3 className="font-bold">Customer details</h3>
+ <div className="admin-ops-stat grid gap-2"><strong>Verified website identity</strong>
+ {linked.error?<p>Link status unavailable.</p>:!linked.data?<p className="muted">Not linked. Ask the customer to connect their own chat in Website Account &gt; Login &amp; security. Do not infer ownership from a phone number.</p>:<>
+ <p>Verified by the signed-in website customer. Related channels: {connected.error?'Unavailable':(connected.data??[]).map(c=>c.channel).join(', ')}</p>
+ {relatedConversations.error?<p>Related chats unavailable.</p>:<div className="flex flex-wrap gap-2">{(relatedConversations.data??[]).filter(c=>c.id!==chosen.id).map(c=><Link key={c.id} href={'/inbox?conversation='+c.id} className="btn-secondary">{(connected.data??[]).find(i=>i.identity_id===c.identity_id)?.channel??'Social'} conversation</Link>)}</div>}
+ <p className="font-bold">Recent website orders</p>{linkedOrders.error?<p>Order lookup unavailable.</p>:!(linkedOrders.data??[]).length?<p className="muted">No linked non-test website orders.</p>:(linkedOrders.data??[]).map(o=><p key={o.id}><Link href={'/website-orders?order='+o.id}>#{o.id.slice(0,8)}</Link> · {o.status} / {o.fulfillment_stage} / {o.payment_status}</p>)}
+ </>}
+ </div>
  <form action={updateContact} className="grid gap-2"><input type="hidden" name="conversation" value={chosen.id}/><label className="grid gap-1">Name<input className="border rounded-md p-2" name="name" defaultValue={person?.display_name??''} required maxLength={120}/></label><label className="grid gap-1">Confirmed Bangladesh mobile (optional)<input name="phone" className="border rounded-md p-2" type="tel" pattern="01[3-9][0-9]{8}" defaultValue={person?.supplied_phone?.replace(/^\+88/,'')??''}/></label><button className="btn-secondary">Save contact</button></form>
  <h3 className="font-bold">Reply to customer</h3>{draft&&<div className="admin-ops-stat grid gap-2"><strong>Sales assistant suggestion (review required)</strong><p className="muted">Intent: {draft.intent} · {draft.handover?"Human review required":"Catalog-based draft"}. No automatic sends.</p><p className="whitespace-pre-wrap break-words">{draft.reply}</p></div>}
  {enabled&&channelReady&&within&&!pending&&!outbound.error?<form action={sendReply} className="grid gap-2"><input type="hidden" name="id" value={randomUUID()}/><input type="hidden" name="conversation" value={chosen.id}/><textarea className="border rounded-md p-2" name="body" maxLength={1000} required placeholder="Write a customer service reply" key={chosen.id} defaultValue={draft?.reply.slice(0,1000)??""}/><label className="flex gap-2 items-start"><input type="checkbox" name="confirmed" required/>I reviewed this reply and its recipient.</label><button className="btn-primary">Send reply</button></form>:<p className="muted">{pending?'An unresolved send requires reconciliation. Do not resend.':!enabled||!channelReady?'Sending is disabled or the channel token is missing.':!within?'The 24-hour service window is closed. Use an approved customer-support channel.':'Reply service unavailable.'}</p>}
