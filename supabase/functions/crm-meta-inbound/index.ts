@@ -28,14 +28,14 @@ Deno.serve(async(req)=>{
  const supplied=Uint8Array.from(signature.slice(7).match(/../g)!,h=>parseInt(h,16));
  if(!await crypto.subtle.verify("HMAC",key,supplied,bytes))return response(401,"Invalid signature");
  const data=JSON.parse(new TextDecoder().decode(bytes));
- const items:{sender:string;id:string;body:string;ms:number;name?:string;phone?:string}[]=[];
+ const items:{sender:string;id:string;body:string;ms:number;name?:string;phone?:string;waba?:string;click?:string;ad?:string}[]=[];
  const stats={changes:0,matched:0,unmatched:0,inbound:0,text:0,invalid:0,invalidSender:0,invalidMessage:0,invalidBody:0,invalidTime:0,stored:0,replayed:0};
  if(channel==="whatsapp"){
  if(data.object!=="whatsapp_business_account")return response(400,"Wrong object");
  for(const entry of data.entry??[])for(const change of entry.changes??[]){
  const v=change.value;if(change.field!=="messages")continue;
  stats.changes++;if(String(v?.metadata?.phone_number_id)!==account){stats.unmatched++;continue;}stats.matched++;
- for(const m of v.messages??[]){stats.inbound++;if(m.type==="text"&&typeof m.text?.body==="string"){stats.text++;const sender=whatsappSender(m);const contact=(v.contacts??[]).find((x:Record<string,unknown>)=>x.wa_id===sender||x.user_id===sender);const name=typeof contact?.profile?.name==="string"?contact.profile.name.trim().slice(0,120):undefined;const phone=/^8801[3-9][0-9]{8}$/.test(sender)?"+"+sender:undefined;items.push({sender,id:String(m.id),body:m.text.body,ms:Number(m.timestamp)*1000,name,phone});}}
+ for(const m of v.messages??[]){stats.inbound++;if(m.type==="text"&&typeof m.text?.body==="string"){stats.text++;const sender=whatsappSender(m);const contact=(v.contacts??[]).find((x:Record<string,unknown>)=>x.wa_id===sender||x.user_id===sender);const name=typeof contact?.profile?.name==="string"?contact.profile.name.trim().slice(0,120):undefined;const phone=/^8801[3-9][0-9]{8}$/.test(sender)?"+"+sender:undefined;items.push({sender,id:String(m.id),body:m.text.body,ms:Number(m.timestamp)*1000,name,phone,waba:String(entry.id??''),click:m.referral?.source_type==='ad'&&typeof m.referral?.ctwa_clid==='string'?m.referral.ctwa_clid:undefined,ad:typeof m.referral?.source_id==='string'?m.referral.source_id:undefined});}}
  }
  }else{
  if(data.object!=="page")return response(400,"Wrong object");
@@ -55,7 +55,13 @@ Deno.serve(async(req)=>{
  }
  const r=await fetch(db+"/rest/v1/rpc/crm_ingest_meta_profile",{method:"POST",headers:{apikey:keyServer,Authorization:"Bearer "+keyServer,"Content-Type":"application/json"},body:JSON.stringify({p_channel:channel,p_account:account,p_sender:item.sender,p_message:item.id,p_body:item.body,p_occurred:new Date(item.ms).toISOString(),p_name:item.name??null,p_phone:item.phone??null})});
  if(!r.ok){if(channel==="whatsapp")console.log(JSON.stringify({event:"crm_wa_diagnostic",stage:"storage_error",status:r.status,...stats}));return response(503,"Storage unavailable");}
- if(channel==="whatsapp"){const accepted=await r.json();if(accepted===true)stats.stored++;else if(accepted===false)stats.replayed++;}
+ if(channel==="whatsapp"){
+ const accepted=await r.json();if(accepted===true)stats.stored++;else if(accepted===false)stats.replayed++;
+ if(item.click&&/^[A-Za-z0-9._~-]{1,512}$/.test(item.click)){
+ const referral=await fetch(db+"/rest/v1/rpc/crm_capture_capi_referral",{method:"POST",headers:{apikey:keyServer,Authorization:"Bearer "+keyServer,"Content-Type":"application/json"},body:JSON.stringify({p_account:account,p_sender:item.sender,p_message:item.id,p_waba:item.waba,p_click:item.click,p_ad:item.ad??null}),signal:AbortSignal.timeout(4000)}).catch(()=>null);
+ if(!referral?.ok)return response(503,"Attribution storage unavailable");
+ }
+ }
  }
  if(channel==="whatsapp")console.log(JSON.stringify({event:"crm_wa_diagnostic",stage:"complete",...stats}));
  return response(200,"EVENT_RECEIVED");
