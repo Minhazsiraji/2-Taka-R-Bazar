@@ -9,6 +9,7 @@ import type {PublicVendorBookingProduct} from '@/lib/public-vendor-booking'
 import {submitLaunchOrder} from '@/app/actions/launch-orders'
 import {useFormStatus} from 'react-dom'
 import {CampaignAddressFields} from '@/components/campaign-address-fields'
+import {CampaignContactFields} from '@/components/campaign-contact-fields'
 type LockedSharedQuote={quote_id:string;offer_id:string;status:string;product_total:number;delivery_fee:number|null;items:{product_id:string;quantity:number;unit_price:number}[]}
 type SharedSelection={offer_id:string;product_id:string}
 type OpenSharedSelection=SharedSelection&{quantity:number}
@@ -96,8 +97,8 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
  {checkout&&!hasShared&&(!authenticated?<Link className="btn-primary mt-5 inline-block" href={campaign?"/login?next=%2Fcheckout%3Fcampaign%3D1":"/login?next=%2Fcheckout"}>Sign in to place your order / অর্ডার করতে লগইন করুন</Link>:<form action={submitLaunchOrder} className="glass-panel mt-5 grid gap-4 rounded-3xl border border-white/80 p-5">
  <input type="hidden" name="items" value={JSON.stringify(items)}/><input type="hidden" name="request_key" value={request}/>
  <h2 className="text-xl font-black">Delivery details / ডেলিভারির তথ্য</h2>
- <label className="grid gap-1">Name / নাম<input className="input" name="contact_name" required maxLength={100} autoComplete="name"/></label>
- <label className="grid gap-1">Mobile / মোবাইল<input className="input" type="tel" name="contact_phone" required maxLength={20} autoComplete="tel"/></label>
+ {campaign?<CampaignContactFields/>:<><label className="grid gap-1">Name / নাম<input className="input" name="contact_name" required maxLength={100} autoComplete="name"/></label>
+ <label className="grid gap-1">Mobile / মোবাইল<input className="input" type="tel" name="contact_phone" required maxLength={20} autoComplete="tel"/></label></>}
  {campaign?<><input type="hidden" name="campaign" value="1"/><input type="hidden" name="fulfillment" value="home_delivery"/><CampaignAddressFields/></>:<><fieldset className="grid gap-2"><legend className="font-bold">Receive by / সংগ্রহের পদ্ধতি</legend>
  <label className="flex items-center gap-2"><input type="radio" name="fulfillment" value="pickup" checked={fulfillment==='pickup'} onChange={()=>setFulfillment('pickup')}/> Community gate / pickup point — collection</label>
  <label className="flex items-center gap-2"><input type="radio" name="fulfillment" value="home_delivery" checked={fulfillment==='home_delivery'} onChange={()=>setFulfillment('home_delivery')}/> Home delivery / হোম ডেলিভারি</label>

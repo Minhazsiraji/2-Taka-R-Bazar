@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import {CommerceFrame} from '@/components/commerce-frame'
+import {CampaignFrame} from '@/components/campaign-frame'
+import {getCustomerLanguage} from '@/lib/customer-language'
 import {requireUser} from '@/lib/auth'
 import {MetaOrderConversions} from '@/components/meta-order-conversions'
 import {orderStatusLabel,paymentStatusLabel} from '@/lib/commerce/labels'
@@ -23,8 +25,8 @@ const pilotStatus:Record<string,string>={
  cancelled:'বাতিল / Cancelled',
 }
 
-export default async function CommerceOrdersPage(){
- const {supabase,user}=await requireUser()
+export default async function CommerceOrdersPage({searchParams}:{searchParams:Promise<{campaign?:string}>}){
+ const {supabase,user}=await requireUser();if((await searchParams).campaign==="1"){const {data,error}=await supabase.from("launch_orders").select("id,status,fulfillment_stage,total_amount,payment_status,is_test").eq("customer_id",user.id).eq("campaign_order",true).order("created_at",{ascending:false}).limit(50);return <CampaignFrame {...await getCustomerLanguage()}><section className="mx-auto max-w-3xl px-4 py-6"><h1 className="mb-4 text-2xl font-black">My orders</h1>{error?<p role="alert">Orders unavailable</p>:<><MetaOrderConversions orderIds={(data??[]).filter(o=>!o.is_test).slice(0,10).map(o=>o.id)}/>{(data??[]).map(o=><article key={o.id} className="glass-panel mb-3 rounded-2xl p-4"><Link href={"/launch-orders/"+o.id} className="font-bold">Order #{o.id.slice(0,8).toUpperCase()}</Link><p>{o.is_test?"Test order":o.status} · {o.payment_status} · {formatPrice(o.total_amount)}</p></article>)}{!data?.length&&<p>No campaign orders yet.</p>}</>}<Link href="/shop" className="btn-primary mt-4 inline-block">Continue shopping</Link></section></CampaignFrame>}
  // Separate customer-visible read models. Pilot booking is NOT a paid
  // Commerce order and must never create an order, inventory or Finance row here.
  const [commerce,pilot,launch]=await Promise.all([

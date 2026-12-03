@@ -2,6 +2,8 @@ import Link from 'next/link'
 import {notFound,redirect} from 'next/navigation'
 import {createClient} from '@/lib/supabase/server'
 import {CommerceFrame} from '@/components/commerce-frame'
+import {CampaignFrame} from '@/components/campaign-frame'
+import {getCustomerLanguage} from '@/lib/customer-language'
 import {ClearLaunchCart} from '@/components/clear-launch-cart'
 import {MetaOrderConversions} from '@/components/meta-order-conversions'
 import {submitLaunchPayment,selectLaunchCod} from '@/app/actions/launch-orders'
@@ -10,15 +12,15 @@ type Payee={id:string;method:string;account_name:string;account_number:string;ba
 export default async function LaunchOrderPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{placed?:string;error?:string}>}){
  const [{id},query]=await Promise.all([params,searchParams]);if(!/^[0-9a-f-]{36}$/i.test(id))notFound()
  const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect('/login?next='+encodeURIComponent('/launch-orders/'+id))
- const {data:order}=await db.from('launch_orders').select('id,status,subtotal,discount_amount,campaign_order,delivery_fee,total_amount,payment_status,payment_method,fulfillment_stage,fulfillment,payment_reference,staff_note,address,contact_name').eq('id',id).eq('customer_id',user.id).maybeSingle()
+ const {data:order}=await db.from('launch_orders').select('id,status,subtotal,discount_amount,campaign_order,is_test,delivery_fee,total_amount,payment_status,payment_method,fulfillment_stage,fulfillment,payment_reference,staff_note,address,contact_name').eq('id',id).eq('customer_id',user.id).maybeSingle()
  if(!order)notFound()
  const [{data:items},{data:payees},{data:legacyFlag}]=await Promise.all([db.from('launch_order_items').select('product_name,package_size,quantity,unit_price').eq('order_id',id),db.rpc('launch_payment_options',{p_order:id}),db.rpc('launch_order_has_unsettled_shared_item',{p_order:id})])
  const legacyShared=legacyFlag===true
  const stages:Record<string,string>={awaiting_packing:'Approved / অনুমোদিত',packing:'Packing / প্যাকিং চলছে',packed:'Packed / প্যাকিং সম্পন্ন',dispatched:order.fulfillment==='pickup'?'Ready for pickup / সংগ্রহের জন্য প্রস্তুত':'Dispatched / ডেলিভারির জন্য পাঠানো হয়েছে',delivered:'Completed / সম্পন্ন'}
  const options=(payees??[]) as Payee[];const cash=(v:number)=>'৳'+Number(v).toLocaleString('en-BD')
- return <CommerceFrame launch title="Your order / আপনার অর্ডার" error={query.error}>
+ const content=<>
  {query.placed==='1'&&<ClearLaunchCart orderId={id}/>}
- <MetaOrderConversions orderIds={[id]}/>
+ {!order.is_test&&<MetaOrderConversions orderIds={[id]}/>}{order.is_test&&<p role="status" className="mb-3 rounded-xl border p-3">Test order — not eligible for confirmation, payment or delivery.</p>}
  <section className="glass-panel rounded-3xl border border-white/80 p-5"><h2 className="text-xl font-black">{legacyShared?'Preliminary request #':'Order #'}{id.slice(0,8).toUpperCase()}</h2>
  {legacyShared&&<p role="alert" className="mt-2 font-semibold">This request was created before your community's final tier price and delivery fee were confirmed. It is NOT an approved or payable order. Do not send payment. A separate final quote and your acceptance are required. / এটি চূড়ান্ত অর্ডার নয়। এখন পেমেন্ট করবেন না।</p>}
  <p className="mt-2">{legacyShared?'Awaiting final quote and customer consent / চূড়ান্ত মূল্য ও সম্মতির অপেক্ষায়':order.status==='requested'?'Awaiting manual approval / অনুমোদনের অপেক্ষায়':order.status==='confirmed'?(stages[order.fulfillment_stage]??'Approved / অনুমোদিত'):'Cancelled / বাতিল'}</p>
@@ -31,6 +33,6 @@ export default async function LaunchOrderPage({params,searchParams}:{params:Prom
  <p className="mt-3 text-sm">{order.payment_status==='submitted'?'Reference submitted. Staff will verify the transfer. / পেমেন্ট যাচাইয়ের অপেক্ষায়।':'Payment is verified manually after transfer. / টাকা পাঠানোর পর ম্যানুয়ালি যাচাই হবে।'}</p></section>}
  {order.payment_status==='submitted'&&<p className="mt-5" role="status">Reference submitted. Awaiting staff verification. / পেমেন্ট যাচাইয়ের অপেক্ষায়।</p>}
  {order.payment_status==='verified'&&<p className="mt-5" role="status">Payment verified / পেমেন্ট যাচাই হয়েছে।</p>}
- <Link href="/account/orders" className="btn-secondary mt-5 inline-block">My orders / আমার অর্ডার</Link>
- </CommerceFrame>
+ <Link href={order.campaign_order?"/account/orders?campaign=1":"/account/orders"} className="btn-secondary mt-5 inline-block">My orders / আমার অর্ডার</Link>
+ </>;return order.campaign_order?<CampaignFrame {...await getCustomerLanguage()} messengerUrl={process.env.CAMPAIGN_MESSENGER_URL}><section className="mx-auto max-w-3xl px-4 py-6"><h1 className="mb-4 text-2xl font-black">Your order / আপনার অর্ডার</h1>{query.error&&<p role="alert">{query.error}</p>}{content}<a href="/shop" className="btn-primary mt-5 inline-block">Continue shopping</a></section></CampaignFrame>:<CommerceFrame launch title="Your order / আপনার অর্ডার" error={query.error}>{content}</CommerceFrame>
 }

@@ -4,12 +4,13 @@ import {revalidatePath} from 'next/cache'
 import {createClient} from '@/lib/supabase/server'
 import {requireAdmin} from '@/lib/auth'
 import {formatCampaignAddress} from '@/lib/campaign-address.mjs'
+import {validCampaignName,validCampaignPhone} from '@/lib/campaign-contact.mjs'
 import {sendVerifiedWebsiteNotice} from '@/lib/verified-website-notices'
 const value=(fd:FormData,k:string)=>String(fd.get(k)??'').trim()
 export async function submitLaunchOrder(fd:FormData){
  const db=await createClient();const {data:{user}}=await db.auth.getUser()
  const campaign=value(fd,'campaign')==='1';const back=campaign?'/checkout?campaign=1&error=':'/checkout?error=';if(!user)redirect(campaign?'/login?next=%2Fcheckout%3Fcampaign%3D1':'/login?next=%2Fcheckout')
- let items:unknown=[];try{items=JSON.parse(value(fd,'items'))}catch{redirect('/checkout?error=Invalid+cart')}
+ if(campaign&&(!validCampaignName(value(fd,'contact_name'))||!validCampaignPhone(value(fd,'contact_phone'))))redirect(back+'Enter+a+name+of+at+least+4+characters+and+valid+11-digit+Bangladesh+mobile+number');let items:unknown=[];try{items=JSON.parse(value(fd,'items'))}catch{redirect(back+'Invalid+cart')}
  const method=value(fd,'fulfillment')
  let address=value(fd,'address');if(campaign){if(method!=='home_delivery'||!Array.isArray(items)||items.length<1||items.length>6||items.some(i=>!i||i.offer_id))redirect(back+'Invalid+campaign+cart');const formatted=formatCampaignAddress(value(fd,'district'),value(fd,'thana'),address);if(!formatted)redirect(back+'Select+a+valid+district+and+thana+and+enter+your+address');address=formatted}
  if(method==='pickup'){
