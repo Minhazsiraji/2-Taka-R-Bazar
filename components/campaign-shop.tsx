@@ -25,7 +25,7 @@ export function CampaignShop({products,unavailable}:{products:PublicVendorBookin
   <section className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
    <p className="text-sm font-black uppercase tracking-wider text-teal-700">Exclusive Products</p>
    <h1 className="mt-2 text-3xl font-black sm:text-5xl">পছন্দের পণ্য, সরাসরি আপনার ঘরে</h1>
-   <p className="mt-3 max-w-xl text-slate-600">Browse our available products, choose your items and order directly.</p>
+   <p className="mt-3 max-w-xl text-slate-600">Choose your products and submit an order request. Our team will contact you to confirm delivery charges, any negotiated discounts and the final payable amount before dispatch.</p>
    <label className="mt-6 block max-w-md">Search products<input type="search" className="input mt-1 w-full" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search / পণ্য খুঁজুন"/></label>
    {notice&&<p className="mt-4 font-semibold text-teal-800" role="status">{notice} <Link className="underline" href="/cart">View cart</Link></p>}
    {unavailable?<p className="error mt-6" role="alert">Products could not load. Please refresh.</p>:filtered.length===0?<p className="mt-6">No products available.</p>:<div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{filtered.map(p=>{
