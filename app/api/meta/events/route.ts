@@ -2,7 +2,7 @@ import {NextResponse} from 'next/server'
 export const dynamic='force-dynamic'
 const allowed=new Set(['PageView','ViewContent','AddToCart','InitiateCheckout'])
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const pathAllowed=(p:string)=>p==='/'||p==='/products'||p==='/cart'||p==='/checkout'||/^\/(products|vendor-products|preview-live\/product)\/[0-9a-f-]{36}$/i.test(p)
+const pathAllowed=(p:string)=>p==='/'||p==='/products'||p==='/shop'||p==='/cart'||p==='/checkout'||/^\/(products|vendor-products|preview-live\/product)\/[0-9a-f-]{36}$/i.test(p)
 const response=(status:number)=>new NextResponse(null,{status,headers:{'Cache-Control':'no-store'}})
 const seen=new Map<string,{count:number;until:number}>()
 function limited(key:string){const now=Date.now();if(seen.size>=5000){for(const [k,v] of seen){if(v.until<now)seen.delete(k)}if(seen.size>=5000)return true}const old=seen.get(key);if(!old||old.until<now){seen.set(key,{count:1,until:now+60000});return false}return ++old.count>30}

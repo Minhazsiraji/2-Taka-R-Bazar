@@ -8,13 +8,14 @@ import {CommitmentDeliveryPreference} from '@/components/commitment-delivery-pre
 import type {PublicVendorBookingProduct} from '@/lib/public-vendor-booking'
 import {submitLaunchOrder} from '@/app/actions/launch-orders'
 import {useFormStatus} from 'react-dom'
+import {CampaignAddressFields} from '@/components/campaign-address-fields'
 type LockedSharedQuote={quote_id:string;offer_id:string;status:string;product_total:number;delivery_fee:number|null;items:{product_id:string;quantity:number;unit_price:number}[]}
 type SharedSelection={offer_id:string;product_id:string}
 type OpenSharedSelection=SharedSelection&{quantity:number}
 function Submit(){const {pending}=useFormStatus();return <button disabled={pending} type="submit" className="btn-primary w-full">{pending?'Submitting / পাঠানো হচ্ছে…':'Place order / অর্ডার দিন'}</button>}
-export function LaunchCartCheckout({catalog,checkout=false,authenticated=false,error,pickupPoints=[],deliveryPreferences=[],lockedQuotes=[],openCommitments=[],resolvedSharedItems=[],sharedStateError=false}:{catalog:PublicVendorBookingProduct[];checkout?:boolean;authenticated?:boolean;error?:string;pickupPoints?:{id:string;name:string;address:string}[];deliveryPreferences?:{offer_id:string;fulfillment:'pickup'|'home_delivery';pickup_point_id:string|null;home_address:string|null}[];lockedQuotes?:LockedSharedQuote[];openCommitments?:OpenSharedSelection[];resolvedSharedItems?:SharedSelection[];sharedStateError?:boolean}){
+export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authenticated=false,error,pickupPoints=[],deliveryPreferences=[],lockedQuotes=[],openCommitments=[],resolvedSharedItems=[],sharedStateError=false}:{catalog:PublicVendorBookingProduct[];campaign?:boolean;checkout?:boolean;authenticated?:boolean;error?:string;pickupPoints?:{id:string;name:string;address:string}[];deliveryPreferences?:{offer_id:string;fulfillment:'pickup'|'home_delivery';pickup_point_id:string|null;home_address:string|null}[];lockedQuotes?:LockedSharedQuote[];openCommitments?:OpenSharedSelection[];resolvedSharedItems?:SharedSelection[];sharedStateError?:boolean}){
  const checkoutTracked=useRef(false)
- const [items,setItems]=useState<LaunchCartItem[]>([]),[loaded,setLoaded]=useState(false),[request,setRequest]=useState(''),[cartNotice,setCartNotice]=useState(''),[fulfillment,setFulfillment]=useState<'pickup'|'home_delivery'>(pickupPoints.length?'pickup':'home_delivery')
+ const [items,setItems]=useState<LaunchCartItem[]>([]),[loaded,setLoaded]=useState(false),[request,setRequest]=useState(''),[cartNotice,setCartNotice]=useState(''),[fulfillment,setFulfillment]=useState<'pickup'|'home_delivery'>(campaign?'home_delivery':pickupPoints.length?'pickup':'home_delivery')
  useEffect(()=>{setItems(readLaunchCart());setRequest(crypto.randomUUID());setLoaded(true)},[])
  const money=(v:number)=>'৳'+v.toLocaleString('en-BD',{maximumFractionDigits:2})
  const sharedKey=(offerId:string|undefined,productId:string)=>offerId+'|'+productId
@@ -51,13 +52,13 @@ export function LaunchCartCheckout({catalog,checkout=false,authenticated=false,e
   writeLaunchCart(next);setItems(next);setCartNotice('')
  }
  const lines=items.filter(item=>!hiddenKeys.has(sharedKey(item.offer_id,item.product_id))).map(item=>({item,product:catalog.find(p=>p.product_id===item.product_id&&(!item.offer_id||p.offer_id===item.offer_id))}))
- const unavailable=lines.some(l=>!l.product?.launch_enabled||l.item.quantity>(l.product.available_quantity??0))
+ const unavailable=(campaign&&items.some(i=>Boolean(i.offer_id)))||lines.some(l=>!l.product?.launch_enabled||l.item.quantity>(l.product.available_quantity??0))
  const total=lines.reduce((s,l)=>s+(l.product?.approved_unit_price??0)*l.item.quantity,0)
  const hasShared=lines.some(l=>l.product?.offer_kind==='GROUP_DEAL'||l.product?.offer_kind==='COMMUNITY_POOL')
  const pendingOffers=[...new Map(lines.filter(l=>l.item.offer_id&&(l.product?.offer_kind==='GROUP_DEAL'||l.product?.offer_kind==='COMMUNITY_POOL')).map(l=>[l.item.offer_id!,{id:l.item.offer_id!,title:l.product?.offer_title??l.product?.name??'Group commitment'}])).values()]
  useEffect(()=>{if(loaded&&checkout&&!hasShared&&!unavailable&&!sharedStateError&&lines.length&&!checkoutTracked.current){checkoutTracked.current=true;try{trackMetaBrowser('InitiateCheckout')}catch{}}},[loaded,checkout,hasShared,unavailable,sharedStateError,lines.length])
  if(!loaded)return <p role="status">Loading / লোড হচ্ছে…</p>
- if(!lines.length&&!lockedQuotes.length)return <section className="glass-panel rounded-3xl border border-white/80 p-5"><p>Your cart is empty. / আপনার কার্ট খালি।</p><Link className="btn-primary mt-4 inline-block" href="/#mobile-exclusive">Continue shopping / কেনাকাটা করুন</Link></section>
+ if(!lines.length&&!lockedQuotes.length)return <section className="glass-panel rounded-3xl border border-white/80 p-5"><p>Your cart is empty. / আপনার কার্ট খালি।</p><Link className="btn-primary mt-4 inline-block" href={campaign?"/shop":"/#mobile-exclusive"}>Continue shopping / কেনাকাটা করুন</Link></section>
  return <>{error&&<p className="error mb-4" role="alert">{error}</p>}{cartNotice&&<p className="error mb-4" role="alert">{cartNotice}</p>}
  {sharedStateError&&<p role="alert" className="error mb-4">Unable to verify shared commitment status. Do not pay or edit a Group Deal until you refresh.</p>}
  {lockedQuotes.map(q=><section data-testid="locked-community-quote" key={q.quote_id} className="glass-panel mb-4 rounded-3xl border border-white/80 p-5">
@@ -92,12 +93,12 @@ export function LaunchCartCheckout({catalog,checkout=false,authenticated=false,e
  {!checkout&&!hasShared&&<Link className="btn-primary mt-4 inline-block" href="/checkout">Checkout / চেকআউট</Link>}
  {!checkout&&hasShared&&<Link className="btn-secondary mt-4 inline-block" href="/">Back to offers / অফারে ফিরে যান</Link>}
  {!checkout&&pendingOffers.length>0&&<div className="mt-4 grid gap-3">{pendingOffers.map(offer=><CommitmentDeliveryPreference key={offer.id} offerId={offer.id} title={offer.title} points={pickupPoints} previous={deliveryPreferences.find(p=>p.offer_id===offer.id)}/>)}</div>}</section>}
- {checkout&&!hasShared&&(!authenticated?<Link className="btn-primary mt-5 inline-block" href="/login?next=%2Fcheckout">Sign in to place your order / অর্ডার করতে লগইন করুন</Link>:<form action={submitLaunchOrder} className="glass-panel mt-5 grid gap-4 rounded-3xl border border-white/80 p-5">
+ {checkout&&!hasShared&&(!authenticated?<Link className="btn-primary mt-5 inline-block" href={campaign?"/login?next=%2Fcheckout%3Fcampaign%3D1":"/login?next=%2Fcheckout"}>Sign in to place your order / অর্ডার করতে লগইন করুন</Link>:<form action={submitLaunchOrder} className="glass-panel mt-5 grid gap-4 rounded-3xl border border-white/80 p-5">
  <input type="hidden" name="items" value={JSON.stringify(items)}/><input type="hidden" name="request_key" value={request}/>
  <h2 className="text-xl font-black">Delivery details / ডেলিভারির তথ্য</h2>
  <label className="grid gap-1">Name / নাম<input className="input" name="contact_name" required maxLength={100} autoComplete="name"/></label>
  <label className="grid gap-1">Mobile / মোবাইল<input className="input" type="tel" name="contact_phone" required maxLength={20} autoComplete="tel"/></label>
- <fieldset className="grid gap-2"><legend className="font-bold">Receive by / সংগ্রহের পদ্ধতি</legend>
+ {campaign?<><input type="hidden" name="campaign" value="1"/><input type="hidden" name="fulfillment" value="home_delivery"/><CampaignAddressFields/></>:<><fieldset className="grid gap-2"><legend className="font-bold">Receive by / সংগ্রহের পদ্ধতি</legend>
  <label className="flex items-center gap-2"><input type="radio" name="fulfillment" value="pickup" checked={fulfillment==='pickup'} onChange={()=>setFulfillment('pickup')}/> Community gate / pickup point — collection</label>
  <label className="flex items-center gap-2"><input type="radio" name="fulfillment" value="home_delivery" checked={fulfillment==='home_delivery'} onChange={()=>setFulfillment('home_delivery')}/> Home delivery / হোম ডেলিভারি</label>
  </fieldset>
@@ -106,8 +107,8 @@ export function LaunchCartCheckout({catalog,checkout=false,authenticated=false,e
    <option value="">Choose a gate / pickup point</option>
    {pickupPoints.map(point=><option key={point.id} value={point.id}>{point.name} — {point.address}</option>)}
   </select>{!pickupPoints.length&&<span className="text-sm">No active pickup points for your nominated community. Choose home delivery.</span>}
- </label>:<label className="grid gap-1">Home delivery address / বাসার ঠিকানা<textarea className="input" name="address" required minLength={10} maxLength={350} autoComplete="street-address"/></label>}
- <p className="text-sm">Delivery charges are confirmed by staff before payment. Pickup point must match your account community.</p>
+ </label>:<label className="grid gap-1">Home delivery address / বাসার ঠিকানা<textarea className="input" name="address" required minLength={10} maxLength={350} autoComplete="street-address"/></label>}</>}
+ <p className="text-sm">{campaign?"Delivery charge and any discount will be agreed with you before confirmation. No delivery fee is added now.":"Delivery charges are confirmed by staff before payment. Pickup point must match your account community."}</p>
  <p className="text-sm">We will approve your order and confirm any delivery charge. Your existing bKash/bank payment instructions will appear after approval. / অর্ডার ও ডেলিভারি চার্জ অনুমোদনের পর বিকাশ/ব্যাংকের তথ্য দেখাবে।</p>
  <label className="flex gap-2"><input type="checkbox" name="terms" required/><span>I accept the <Link className="underline" href="/terms">Terms</Link>, <Link className="underline" href="/return-policy">Return Policy</Link> and <Link className="underline" href="/refund-policy">Refund Policy</Link>. / আমি শর্তাবলিতে সম্মত।</span></label>
  {!unavailable&&<Submit/>}</form>)}
