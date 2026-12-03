@@ -13,6 +13,12 @@ begin
  insert into public.crm_conversations(identity_id) values(iid) on conflict(identity_id) do update set state='open' returning id into vid;
  insert into public.crm_messages(conversation_id,provider_message_id,direction,body,occurred_at) values(vid,p_message,'inbound',p_body,p_occurred) on conflict(conversation_id,provider_message_id) do nothing returning id into mid;
  if mid is null then return false;end if;
+ -- Explicit test traffic and measurement control replies are not sales enquiries.
+ if upper(btrim(p_body)) in ('2TBR ADS ALLOW','2TBR ADS STOP') then return true;end if;
+ if btrim(p_body) ~* '^2TBR (WhatsApp Test|Messenger Test|UAT)( |$)' then
+  update public.crm_messages set is_test=true where id=mid;
+  return true;
+ end if;
  if not exists(select 1 from public.crm_leads where contact_id=cid and source=p_channel and not is_test and stage<>'lost' and not exists(select 1 from public.crm_manual_orders o where o.lead_id=crm_leads.id)) then
  insert into public.crm_leads(contact_id,source,capture_method,interest) values(cid,p_channel,'provider',left(p_body,500));
  end if;
