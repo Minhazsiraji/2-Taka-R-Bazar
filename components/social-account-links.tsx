@@ -7,6 +7,13 @@ type State='unlinked'|'pending'|'received'|'linked'|'wait'|'not_ready'|'conflict
 type Action='issue'|'status'|'confirm'|'revoke'
 function LinkChannel({channel,label}:{channel:Channel;label:string}){
  const [state,setState]=useState<State>('unlinked'),[code,setCode]=useState(''),[busy,setBusy]=useState(true),[notice,setNotice]=useState('')
+ const [notify,setNotify]=useState<boolean|null>(null)
+ async function preference(enabled:boolean|null){
+  setBusy(true);setNotice('')
+  try{const {data,error}=await createClient().rpc('crm_customer_notice_preference',{p_channel:channel,p_enabled:enabled});if(error||typeof data?.enabled!=='boolean'||data.linked!==true)throw Error('Unavailable');setNotify(data.enabled)}
+  catch{setNotify(null);setNotice('Order notification preference unavailable. Please check again.')}
+  finally{setBusy(false)}
+ }
  async function act(action:Action){
   setBusy(true);setNotice('')
   try{
@@ -22,6 +29,7 @@ function LinkChannel({channel,label}:{channel:Channel;label:string}){
   }catch{setNotice('Linking service unavailable. Please try again later.')}finally{setBusy(false)}
  }
  useEffect(()=>{void act('status')},[])
+ useEffect(()=>{if(state==='linked')void preference(null);else setNotify(null)},[state])
  return <section className="mt-4 rounded-xl border border-slate-200 p-4">
   <h3 className="font-bold">{label}</h3>
   <p className="mt-1 text-sm" role="status">{state==='linked'?'Connected to this account':state==='received'?'Message received. Confirm only if you personally sent the code from your own account.':state==='pending'?'Waiting for your message. Codes expire after 10 minutes.':'Not connected'}</p>
@@ -31,7 +39,9 @@ function LinkChannel({channel,label}:{channel:Channel;label:string}){
     {state==='received'?<button type="button" className="btn-primary" disabled={busy} onClick={()=>void act('confirm')}>Confirm connection</button>:<button type="button" className="btn-primary" disabled={busy} onClick={()=>void act('issue')}>{state==='pending'?'Generate new code':'Generate linking code'}</button>}
     <button type="button" className="btn-secondary" disabled={busy} onClick={()=>void act('status')}>Check connection status</button>
    </>}
-  </div>{notice&&<p className="mt-2 text-sm" role="status">{notice}</p>}
+  </div>
+  {state==='linked'&&<div className="mt-3 border-t border-slate-200 pt-3"><p className="text-sm">Optional order and payment status updates in this chat. No advertising; messages are limited to the active customer-service window. In-app notifications remain available.</p><p className="text-sm" role="status">{notify===null?'Checking preference…':notify?'Chat order updates enabled':'Chat order updates disabled'}</p><button type="button" className="btn-secondary mt-2" disabled={busy||notify===null} onClick={()=>void preference(!notify)}>{notify?'Disable chat order updates':'Enable chat order updates'}</button></div>}
+{notice&&<p className="mt-2 text-sm" role="status">{notice}</p>}
  </section>
 }
 export function SocialAccountLinks(){
