@@ -3,6 +3,7 @@ import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
 import {createClient} from '@/lib/supabase/server'
 import {requireAdmin} from '@/lib/auth'
+import {sendVerifiedWebsiteNotice} from '@/lib/verified-website-notices'
 const value=(fd:FormData,k:string)=>String(fd.get(k)??'').trim()
 export async function submitLaunchOrder(fd:FormData){
  const db=await createClient();const {data:{user}}=await db.auth.getUser()
@@ -36,8 +37,16 @@ export async function submitLaunchPayment(fd:FormData){
  redirect('/launch-orders/'+id)
 }
 export async function reviewLaunchOrder(fd:FormData){
- const {supabase}=await requireAdmin()
+ const {supabase,roles}=await requireAdmin()
  const {error}=await supabase.rpc('launch_review_order',{p_order:value(fd,'order_id'),p_decision:value(fd,'decision'),p_delivery_fee:Number(value(fd,'delivery_fee')||0),p_note:value(fd,'note')})
+ if(!error&&roles.has('super_admin'))await sendVerifiedWebsiteNotice(supabase,'order',value(fd,'order_id'),value(fd,'decision')==='confirm'?'confirmed':value(fd,'decision')==='cancel'?'cancelled':'payment_verified')
  revalidatePath('/');revalidatePath('/admin/launch-orders');revalidatePath('/account/orders')
  redirect('/admin/launch-orders'+(error?'?error='+encodeURIComponent(error.message):''))
+}
+
+export async function selectLaunchCod(fd:FormData){
+ const id=value(fd,'order_id');if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||fd.get('confirmed')!=='on')redirect('/account/orders')
+ const db=await createClient();const {error}=await db.rpc('launch_customer_select_cod',{p_order:id})
+ revalidatePath('/launch-orders/'+id);revalidatePath('/account/orders')
+ redirect('/launch-orders/'+id+(error?'?error='+encodeURIComponent('Payment choice not accepted. Refresh the order and contact support if needed.') :''))
 }

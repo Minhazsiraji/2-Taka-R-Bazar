@@ -70,9 +70,7 @@ test('operations finalization captures commercial cost layers',()=>{
   assert.match(action,/p_variable_cost_per_unit/)
   assert.match(action,/p_supplier_rebate_per_unit/)
   assert.match(action,/p_brand_support_per_unit/)
-  assert.match(workflow,/Commercial margin engine/)
-  assert.match(workflow,/2-TBR gross contribution/)
-  assert.match(workflow,/Customer saving/)
+  assert.match(workflow,/redirect\('\/admin\/offers'\)/)
 })
 
 
@@ -150,11 +148,9 @@ test('pool creation reports failures on the originating form and highlights a co
   assert.match(action,/insert\(payload\)\.select\('id'\)\.single\(\)/)
   assert.match(action,/created\(payload\.title,data\.id,fd\)/)
   assert.match(action,/createReturnTo\(fd\)==='\/admin\/easy-business'/)
-  assert.match(workflow,/name="return_to" value="\/admin\/pools\/workflow"/)
-  assert.match(workflow,/Just created/)
-  assert.match(workflow,/ring-2 ring-emerald-500/)
-  assert.match(createPage,/<Flash \{\.\.\.sp\}\/\>/)
-  assert.match(createPage,/name="return_to" value="\/admin\/pools\/new"/)
+  assert.match(workflow,/redirect\('\/admin\/offers'\)/)
+  assert.match(createPage,/await requireAdmin\(\)/)
+  assert.match(createPage,/redirect\('\/admin\/offers'\)/)
 })
 
 test('advanced workflow actions stay in workflow and return to the active pool card',()=>{
@@ -169,9 +165,7 @@ test('advanced workflow actions stay in workflow and return to the active pool c
   assert.match(pilot,/#pool-\$\{encodeURIComponent\(poolId\)\}/)
   assert.match(admin,/function workflowDone/)
   assert.match(admin,/function workflowFail/)
-  assert.match(workflow,/action=\{enterPlanningTier\}[^\n]+name="pool_id" value=\{p\.id\}/)
-  assert.match(workflow,/action=\{finalizePoolItem\}[^\n]+name="pool_id" value=\{p\.id\}/)
-  assert.match(workflow,/action=\{recordSupplierReceipt\}[^\n]+name="pool_id" value=\{p\.id\}/)
+  assert.match(workflow,/redirect\('\/admin\/offers'\)/)
 })
 
 
@@ -185,8 +179,7 @@ test('draft pool own products can be repriced and removed without deleting maste
   assert.match(sql,/Products can only be removed while the pool is Draft/)
   assert.match(sql,/Every tier price must be between landed cost/)
   assert.match(action,/Own-product pricing saved/)
-  assert.match(workflow,/Own-product Pool pricing/)
-  assert.match(workflow,/Remove from pool/)
+  assert.match(workflow,/redirect\('\/admin\/offers'\)/)
 })
 
 test('open pools support audited pause resume and reasoned cancellation',()=>{
@@ -199,9 +192,7 @@ test('open pools support audited pause resume and reasoned cancellation',()=>{
   assert.match(sql,/if v_pool_paused then raise exception 'Pool is temporarily paused/)
   assert.match(sql,/pool_cancelled_with_reason/)
   assert.match(action,/Cancellation reason required/)
-  assert.match(workflow,/Pause pool/)
-  assert.match(workflow,/Resume pool/)
-  assert.match(workflow,/Cancellation reason/)
+  assert.match(workflow,/redirect\('\/admin\/offers'\)/)
   assert.match(customer,/pool\.status==='open'&&!pool\.is_paused/)
 })
 
@@ -214,9 +205,7 @@ test('own-product economics use the common pool-item reporting contract without 
   assert.match(sql,/new\.effective_cost_per_unit:=round\(v_landed,2\)/)
   assert.match(sql,/new\.platform_margin_per_unit:=round\(new\.final_customer_price-v_landed,2\)/)
   assert.match(sql,/new\.customer_saving_per_unit:=round\(new\.benchmark_price_snapshot-new\.final_customer_price,2\)/)
-  assert.match(workflow,/Own landed cost/)
-  assert.match(workflow,/2-TBR gross contribution/)
-  assert.match(workflow,/Verified market benchmark/)
+  assert.match(workflow,/redirect\('\/admin\/offers'\)/)
   assert.match(owner,/admin_own_product_performance/)
   assert.match(owner,/source_type==='SUPPLIER_POOL'/)
   assert.match(owner,/const realizedSupplierContribution = orderItems\.filter/)

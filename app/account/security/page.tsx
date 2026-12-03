@@ -7,6 +7,7 @@ import {SubmitButton} from '@/components/submit-button'
 import {BdPhoneInput} from '@/components/bd-phone-input'
 import {setMyPassword, linkMyGoogle} from '@/app/actions/auth'
 import {getAuthProviders} from '@/lib/auth-providers'
+import {SocialAccountLinks} from '@/components/social-account-links'
 
 export const dynamic = 'force-dynamic'
 export default async function AccountSecurityPage({searchParams}: {searchParams: Promise<{error?: string; notice?: string}>}) {
@@ -38,6 +39,7 @@ export default async function AccountSecurityPage({searchParams}: {searchParams:
           {!providers.google && <p className="mt-2 text-sm">Google sign-in is being configured.</p>}
         </>}
       </section>
+      <SocialAccountLinks/>
       <nav className="mt-6 flex flex-wrap gap-4 text-sm"><Link className="underline" href="/account">Back to account</Link><Link className="underline" href="/super-admin">Super Admin</Link></nav>
     </section><PublicFooter/>
   </main>

@@ -67,13 +67,13 @@ test('all pool datetime-local submission and edit routes use fixed Bangladesh co
 })
 
 test('Pool admin edit form is real Bangladesh time and clearly labelled',()=>{
- for(const path of ['app/admin/pools/workflow/page.tsx','app/admin/pools/edit/page.tsx']){
+ for(const path of ['app/admin/pools/edit/page.tsx']){
   const page=read(path)
   assert.match(page,/utcToBangladeshInput/)
   assert.doesNotMatch(page,/new Date\(value\)\.toISOString\(\)\.slice\(0,16\)/)
   assert.match(page,/Asia\/Dhaka, UTC\+06/)
  }
- assert.match(read('app/admin/pools/new/page.tsx'),/Asia\/Dhaka, UTC\+06/)
+ assert.match(read('app/admin/pools/new/page.tsx'),/redirect\('\/admin\/offers'\)/)
  assert.match(read('app/admin/pools/[id]/page.tsx'),/displayBangladeshDateTime/)
  assert.match(read('app/pool/page.tsx'),/displayBangladeshDate/)
  assert.doesNotMatch(read('app/actions/pools.ts'),/update public\.pool_items|update public\.orders|setCommerceCartItem/)

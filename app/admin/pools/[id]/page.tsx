@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import {Flash} from '@/components/flash'
-import {PoolStorefrontPublication} from '@/components/pool-storefront-publication'
 import { notFound } from 'next/navigation'
 import { AdminShell } from '@/components/admin-shell'
 import { ProductImage } from '@/components/product-image'
@@ -27,7 +26,6 @@ export default async function Page({ params,searchParams }: { params: Promise<{ 
     supabase.from('pickup_points').select('id,name,address').eq('community_id', pool.community_id).eq('active', true),
   ])
 
-  const {data:publication}=await supabase.from('pool_storefront_publication').select('published,featured_product_ids,sort_order').eq('pool_id',id).maybeSingle()
   const productById = new Map((products ?? []).map((p: any) => [p.id, p]))
   const selectedPickup = (pickups ?? []).find((p: any) => p.id === pool.receiving_pickup_point_id)
   const demandFor = (itemId: string) => (commitments ?? []).filter((c: any) => c.pool_item_id === itemId && ['active','confirmed'].includes(c.status)).reduce((sum: number, c: any) => sum + Number(c.quantity || 0), 0)
@@ -38,7 +36,7 @@ export default async function Page({ params,searchParams }: { params: Promise<{ 
     <div className="flex flex-wrap items-center gap-2 text-sm"><Link className="font-bold text-cyan-800 underline" href="/admin/pools">← Pools</Link><span className="text-slate-400">/</span><span>{pool.title}</span></div>
 
     <section className="card p-4 sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><div className="card-title">Pool details</div><h1 className="mt-1 text-2xl font-bold sm:text-3xl">{pool.title}</h1><p className="muted mt-2">Use this page to review one pool. Operational edits are safe; products, benchmarks, existing demand and pricing history stay protected once the pool is active.</p></div><div className="flex flex-wrap items-center gap-2">{pool.is_paused&&<span className="chip">Paused</span>}<StatusPill status={pool.status}/></div></div>{pool.is_paused&&<div className="notice mt-3"><b>Pool temporarily paused.</b><p className="mt-1">Existing commitments are preserved. Reason: {pool.pause_reason||'Not recorded'}</p></div>}{pool.status==='cancelled'&&pool.cancellation_reason&&<div className="notice mt-3"><b>Cancellation reason:</b> {pool.cancellation_reason}</div>}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><div className="card-title">Pool details</div><h1 className="mt-1 text-2xl font-bold sm:text-3xl">{pool.title}</h1><p className="muted mt-2">Historical Pool reference. New offers are managed in Products & Offers.</p></div><div className="flex flex-wrap items-center gap-2">{pool.is_paused&&<span className="chip">Paused</span>}<StatusPill status={pool.status}/></div></div>{pool.is_paused&&<div className="notice mt-3"><b>Pool temporarily paused.</b><p className="mt-1">Existing commitments are preserved. Reason: {pool.pause_reason||'Not recorded'}</p></div>}{pool.status==='cancelled'&&pool.cancellation_reason&&<div className="notice mt-3"><b>Cancellation reason:</b> {pool.cancellation_reason}</div>}
       <div className="mt-4 flex flex-wrap gap-2"><Link className="btn-primary" href={`/admin/pools/edit?pool=${pool.id}`}>Edit pool details</Link><Link className="btn-secondary" href="/admin/pools/workflow">Advanced workflow</Link><Link className="btn-secondary" href="/pool">Customer view</Link></div>
     </section>
 
@@ -76,6 +74,6 @@ export default async function Page({ params,searchParams }: { params: Promise<{ 
         </div>
       })}
     </section>
-    <PoolStorefrontPublication poolId={id} publication={publication} products={(products??[]).filter((p:any)=>p.active&&!p.is_demo&&(items??[]).some((i:any)=>i.product_id===p.id))}/>
+    <section className="card"><h2 className="section-title">Legacy record</h2><p className="muted">This historical Pool is not the current publishing workflow. Use the shared Products &amp; Offers page for new offers.</p><Link className="btn-primary mt-3" href="/admin/offers">Products &amp; Offers</Link></section>
   </div></AdminShell>
 }

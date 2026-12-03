@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { MetaTracking } from './meta-tracking'
 
 export function PwaRegister() {
   useEffect(() => {
@@ -26,5 +27,5 @@ export function PwaRegister() {
     return () => clearTimeout(timeoutId)
   }, [])
 
-  return null
+  return <MetaTracking />
 }
