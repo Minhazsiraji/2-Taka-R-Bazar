@@ -4,15 +4,15 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const numeric=/^[0-9]{5,32}$/;
 const out=(status:number,data:unknown)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 type Channel="messenger"|"whatsapp";
-async function mapping(channel:Channel){
+async function mapping(channel:Channel,initialize=false){
  const asset=channel==="whatsapp"?"28040959395587095":"222348314286085";
  const token=env(channel==="whatsapp"?"CRM_WA_CAPI_ACCESS_TOKEN":"CRM_FB_CAPI_ACCESS_TOKEN")||env(channel==="whatsapp"?"CRM_WA_ACCESS_TOKEN":"CRM_FB_PAGE_ACCESS_TOKEN");
  if(!token)return {state:"missing_token",dataset:null,token:""};
  try{
-  const response=await fetch("https://graph.facebook.com/v27.0/"+asset+"/dataset",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(5000)});
+  const response=await fetch("https://graph.facebook.com/v27.0/"+asset+"/dataset",{method:initialize?"POST":"GET",headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(6000)});
   const b=await response.json().catch(()=>null);
-  const id=String(b?.id??b?.dataset_id??(Array.isArray(b?.data)&&b.data.length===1?b.data[0]?.id:"")??"");
-  if(!response.ok||!numeric.test(id)||id==="982045901349974")return {state:"mapping_unverified",dataset:null,token:"",code:Number.isInteger(b?.error?.code)?b.error.code:null};
+  const id=String(b?.id??b?.dataset_id??(Array.isArray(b?.data)&&b.data.length===1?(b.data[0]?.id??b.data[0]?.dataset_id??b.data[0]):b?.data?.id??b?.data?.dataset_id??"")??"");
+  if(!response.ok||!numeric.test(id)||id==="982045901349974")return {state:"mapping_unverified",dataset:null,token:"",code:Number.isInteger(b?.error?.code)?b.error.code:null,http:response.status,shape:b&&typeof b==="object"?Object.keys(b).filter(k=>["id","dataset_id","data","error","success","paging"].includes(k)).join(","):"unknown",count:Array.isArray(b?.data)?b.data.length:null};
   const configured=env(channel==="whatsapp"?"CRM_WA_CAPI_DATASET_ID":"CRM_FB_CAPI_DATASET_ID");
   if(configured&&configured!==id)return {state:"dataset_mismatch",dataset:null,token:""};
   return {state:"mapped",dataset:id,token};
@@ -30,8 +30,8 @@ Deno.serve(async(req)=>{
   if(!role.ok||!(await role.json()).length)return out(403,{status:"denied"});
   if(Number(req.headers.get("content-length")||0)>1024)return out(413,{status:"too_large"});
   const raw=await req.text();if(raw.length>1024)return out(413,{status:"too_large"});const b=JSON.parse(raw);
-  if(b.action==="status"){
-   const channels=await Promise.all((["messenger","whatsapp"] as const).map(async channel=>{const m=await mapping(channel);return {channel,state:m.state,dataset:m.dataset,code:m.code??null}}));
+  if(b.action==="status"||b.action==="initialize"){
+   const channels=await Promise.all((["messenger","whatsapp"] as const).map(async channel=>{const m=await mapping(channel,b.action==="initialize");return {channel,state:m.state,dataset:m.dataset,code:m.code??null,http:m.http??null,shape:m.shape??null,count:m.count??null}}));
    return out(200,{status:"checked",channels});
   }
   if(b.action!=="send"||!uuid.test(b.id??"")||!["LeadSubmitted","Purchase"].includes(b.event)||!["messenger","whatsapp"].includes(b.channel))return out(400,{status:"invalid"});
