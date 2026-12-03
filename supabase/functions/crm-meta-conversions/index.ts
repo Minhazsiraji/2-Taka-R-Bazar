@@ -4,7 +4,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const numeric=/^[0-9]{5,32}$/;
 const out=(status:number,data:unknown)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 type Channel="messenger"|"whatsapp";
-async function mapping(channel:Channel,initialize=false){
+async function requestMapping(channel:Channel,initialize=false){
  const asset=channel==="whatsapp"?"28040959395587095":"222348314286085";
  const token=env(channel==="whatsapp"?"CRM_WA_CAPI_ACCESS_TOKEN":"CRM_FB_CAPI_ACCESS_TOKEN")||env(channel==="whatsapp"?"CRM_WA_ACCESS_TOKEN":"CRM_FB_PAGE_ACCESS_TOKEN");
  if(!token)return {state:"missing_token",dataset:null,token:""};
@@ -17,6 +17,17 @@ async function mapping(channel:Channel,initialize=false){
   if(configured&&configured!==id)return {state:"dataset_mismatch",dataset:null,token:""};
   return {state:"mapped",dataset:id,token};
  }catch{return {state:"mapping_unavailable",dataset:null,token:""};}
+}
+// Check the existing mapping before attempting dataset creation.
+async function mapping(channel:Channel,initialize=false){
+ const current=await requestMapping(channel);
+ if(!initialize||current.state==="mapped")return current;
+ // Only create when Meta explicitly confirms an empty dataset list.
+ if(current.state!=="mapping_unverified"||current.http!==200||current.count!==0)return current;
+ const created=await requestMapping(channel,true);
+ const verified=await requestMapping(channel);
+ if(verified.state==="mapped"||verified.state==="dataset_mismatch")return verified;
+ return created.state==="mapped"?verified:created;
 }
 Deno.serve(async(req)=>{
  if(req.method!=="POST")return out(405,{status:"method"});
