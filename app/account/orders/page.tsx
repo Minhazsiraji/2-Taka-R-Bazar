@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import {CommerceFrame} from '@/components/commerce-frame'
 import {requireUser} from '@/lib/auth'
+import {MetaOrderConversions} from '@/components/meta-order-conversions'
 import {orderStatusLabel,paymentStatusLabel} from '@/lib/commerce/labels'
 import {taka as formatPrice} from '@/lib/format'
 
@@ -36,6 +37,7 @@ export default async function CommerceOrdersPage(){
  const orders=(commerce.data??[]) as CommerceOrder[]
  const bookings=(pilot.data??[]) as PilotBooking[]
  return <CommerceFrame launch={Boolean(launch.data?.length)} title="আমার অর্ডার ও বুকিং / My orders & bookings" error={commerce.error?'Commerce orders could not be loaded. Please try again.':undefined}>
+<MetaOrderConversions orderIds={(launch.data??[]).slice(0,10).map(o=>o.id)}/>
 {(launch.data??[]).map(o=><article className="glass-panel mb-4 rounded-3xl border border-white/80 p-5" key={o.id}><Link className="font-bold underline" href={'/launch-orders/'+o.id}>Order #{o.id.slice(0,8).toUpperCase()}</Link><p>{o.status==='confirmed'&&o.fulfillment_stage!=='awaiting_packing'?o.fulfillment_stage:o.status} · {o.payment_status} · ৳{o.total_amount}</p></article>)}
   <section aria-labelledby="pilot-orders-heading" className="mb-6">
    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

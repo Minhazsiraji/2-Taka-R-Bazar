@@ -23,6 +23,12 @@ function install(){
 }
 export function trackMetaBrowser(event:'PageView'|'ViewContent'|'AddToCart'|'InitiateCheckout',params:Record<string,unknown>={}){
  if(typeof window==='undefined'||!/^\d{5,30}$/.test(id)||!consent()||!safeLocation())return
+ // Capture only a real consented ad click, never invent a click identifier.
+ const click=new URLSearchParams(window.location.search).get('fbclid')
+ if(click&&/^[A-Za-z0-9._-]{1,200}$/.test(click)){
+  const previous=document.cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('_fbc='))
+  if(!previous?.endsWith('.'+click))document.cookie='_fbc=fb.1.'+Date.now()+'.'+click+'; Path=/; Max-Age=7776000; SameSite=Lax; Secure'
+ }
  if(!install())return
  const eventID=crypto.randomUUID()
  ;(window as W).fbq?.('trackSingle',id,event,params,{eventID})

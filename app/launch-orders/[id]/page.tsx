@@ -3,6 +3,7 @@ import {notFound,redirect} from 'next/navigation'
 import {createClient} from '@/lib/supabase/server'
 import {CommerceFrame} from '@/components/commerce-frame'
 import {ClearLaunchCart} from '@/components/clear-launch-cart'
+import {MetaOrderConversions} from '@/components/meta-order-conversions'
 import {submitLaunchPayment,selectLaunchCod} from '@/app/actions/launch-orders'
 export const dynamic='force-dynamic'
 type Payee={id:string;method:string;account_name:string;account_number:string;bank_name:string|null;branch_name:string|null}
@@ -17,6 +18,7 @@ export default async function LaunchOrderPage({params,searchParams}:{params:Prom
  const options=(payees??[]) as Payee[];const cash=(v:number)=>'৳'+Number(v).toLocaleString('en-BD')
  return <CommerceFrame launch title="Your order / আপনার অর্ডার" error={query.error}>
  {query.placed==='1'&&<ClearLaunchCart orderId={id}/>}
+ <MetaOrderConversions orderIds={[id]}/>
  <section className="glass-panel rounded-3xl border border-white/80 p-5"><h2 className="text-xl font-black">{legacyShared?'Preliminary request #':'Order #'}{id.slice(0,8).toUpperCase()}</h2>
  {legacyShared&&<p role="alert" className="mt-2 font-semibold">This request was created before your community's final tier price and delivery fee were confirmed. It is NOT an approved or payable order. Do not send payment. A separate final quote and your acceptance are required. / এটি চূড়ান্ত অর্ডার নয়। এখন পেমেন্ট করবেন না।</p>}
  <p className="mt-2">{legacyShared?'Awaiting final quote and customer consent / চূড়ান্ত মূল্য ও সম্মতির অপেক্ষায়':order.status==='requested'?'Awaiting manual approval / অনুমোদনের অপেক্ষায়':order.status==='confirmed'?(stages[order.fulfillment_stage]??'Approved / অনুমোদিত'):'Cancelled / বাতিল'}</p>
