@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { redirect } from 'next/navigation'
 import { AdminShell } from '@/components/admin-shell'
 import { requireSuperAdmin } from '@/lib/auth'
+import {sendSocialConversion} from '@/lib/social-conversions'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: '2TBR CRM | Leads', robots: {index:false, follow:false} }
@@ -33,20 +34,22 @@ async function changeStage(form:FormData) {
  const {supabase:db} = await requireSuperAdmin()
  const id=field(form,'id'), stage=field(form,'stage')
  if(!uuid.test(id)||!stages.some(s=>s===stage)) redirect(route+'?result=invalid')
- const result=await db.from('crm_leads').update({stage,updated_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle()
- redirect(route+(result.error||!result.data?'?result=failed':'?result=updated'))
+ const result=await db.from('crm_leads').update({stage,updated_at:new Date().toISOString()}).eq('id',id).select('id,source').maybeSingle()
+ const capi=!result.error&&result.data&&stage==='qualified'?await sendSocialConversion(db,id,'LeadSubmitted',result.data.source):'not_attempted'
+ redirect(route+(result.error||!result.data?'?result=failed':'?result=updated')+'&capi='+encodeURIComponent(capi))
 }
-export default async function LeadsPage({searchParams}:{searchParams:Promise<{result?:string}>}) {
+export default async function LeadsPage({searchParams}:{searchParams:Promise<{result?:string;capi?:string}>}) {
  const {supabase:db}=await requireSuperAdmin()
- const result=(await searchParams).result
+ const sp=await searchParams,result=sp.result
  const [leadRows,counts] = await Promise.all([
-  db.from('crm_leads').select('id,source,capture_method,interest,stage,created_at,crm_contacts(display_name,supplied_phone)').order('created_at',{ascending:false}).limit(100),
+  db.from('crm_leads').select('id,source,capture_method,interest,stage,created_at,is_test,crm_contacts(display_name,supplied_phone)').eq('is_test',false).order('created_at',{ascending:false}).limit(100),
   Promise.all(stages.map(stage=>db.from('crm_leads').select('id',{count:'exact',head:true}).eq('stage',stage)))
  ])
  const available=!leadRows.error && counts.every(x=>!x.error)
  const messages:Record<string,string>={created:'Manual lead recorded.',updated:'Lead stage updated.',invalid:'Invalid input. Check the fields and try again.',failed:'The requested change could not be verified. Refresh and check the records before retrying.'}
  return <AdminShell><div className="grid gap-5">
   <header className="card"><p className="card-title">2TBR · CRM V1.1</p><h1 className="text-3xl font-black">Lead management</h1><p className="muted mt-2">Record enquiries manually until channel integrations are verified. A lead is not an order, and a supplied phone number is not verified identity.</p><Link href="/dashboard" className="btn-secondary mt-3">Sales overview</Link></header>
+  {sp.capi&&sp.capi!=='not_attempted'&&<p role="status" className="notice">Meta lead event: {sp.capi}. Lead changes are saved independently.</p>}
   {result && messages[result] && <p role="status" className={result==='invalid'||result==='failed'?'error':'notice'}>{messages[result]}</p>}
   {!available ? <div className="error" role="alert">CRM lead storage is not available. No manual leads can be submitted until the isolated schema is validated and configured.</div> : <>
    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Lead stages">
@@ -66,6 +69,7 @@ export default async function LeadsPage({searchParams}:{searchParams:Promise<{re
     {!leadRows.data?.length?<p className="muted mt-3">No leads recorded yet.</p>:<div className="mt-3 grid gap-3">
      {leadRows.data.map(lead=>{const joined=lead.crm_contacts as unknown;const person=(Array.isArray(joined)?joined[0]:joined) as {display_name?:string; supplied_phone?:string}|null;return <article className="admin-ops-stat" key={lead.id}>
       <div className="font-bold">{person?.display_name??'Contact unavailable'}</div><div className="muted text-sm">{person?.supplied_phone??'No phone'} · {label(lead.source)} · {label(lead.capture_method)}</div><p className="mt-2 whitespace-pre-wrap break-words">{lead.interest}</p>
+      {['whatsapp','messenger','manual'].includes(lead.source)&&lead.stage!=='lost'&&<Link className="btn-primary mt-2 inline-block" href={'/orders?lead='+lead.id}>Create retail order</Link>}
       <form action={changeStage} className="mt-3 flex flex-wrap items-center gap-2"><input name="id" type="hidden" value={lead.id}/><label className="flex items-center gap-2">Stage<select name="stage" defaultValue={lead.stage} className="rounded-md border p-2">{stages.map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label><button className="btn-secondary" type="submit">Save</button></form>
      </article>})}
     </div>}

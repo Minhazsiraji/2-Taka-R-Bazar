@@ -1,0 +1,11 @@
+import type {Metadata} from 'next'
+export const metadata:Metadata={title:'Data deletion instructions | 2-TAKA-R-BAZAR',description:'How to request deletion of personal data held by 2TBR, including Messenger and WhatsApp enquiries.'}
+export default function DataDeletion(){return <main style={{maxWidth:760,margin:'40px auto',padding:24,lineHeight:1.7}}>
+<h1>2-TAKA-R-BAZAR — Data deletion instructions</h1><p lang="bn">ব্যক্তিগত তথ্য মুছে ফেলার নির্দেশনা</p>
+<p>You can request deletion of personal information held by 2TBR, including your website account, Messenger or WhatsApp enquiries and associated CRM contact records.</p>
+<h2>Website account</h2><p>Sign in to your 2TBR account, open <a href="https://2takarbazar.com/account/delete">Account deletion</a>, read the notice, confirm the request and submit it. Your request status will be visible there.</p>
+<h2>Messenger or WhatsApp enquiries</h2><p>If you do not have a website account, email <a href="mailto:support@2takarbazar.com?subject=Data%20deletion%20request">support@2takarbazar.com</a> with subject “Data deletion request”. Identify the channel you used and the contact details needed to locate your records. You may also contact us through the original 2TBR conversation. Do not send passwords, PINs, OTPs or payment credentials.</p>
+<p>We will verify ownership, review your request, remove or anonymize eligible personal information and communicate the outcome. Some records may need to be retained for unsettled orders, payments, dispute resolution, security or lawful retention requirements. Deleting 2TBR records does not delete your account or records held independently by Meta.</p>
+<h2 lang="bn">অনুরোধ করার পদ্ধতি</h2><p lang="bn">ওয়েবসাইটে লগইন করে <a href="https://2takarbazar.com/account/delete">অ্যাকাউন্ট মুছে ফেলার পেজ</a> থেকে অনুরোধ করুন। শুধু Messenger বা WhatsApp ব্যবহার করলে support@2takarbazar.com ঠিকানায় Data deletion request বিষয় দিয়ে যোগাযোগ করুন অথবা আগের কথোপকথনের মাধ্যমে অনুরোধ করুন। পরিচয় যাচাই ও আইনগত সংরক্ষণের প্রয়োজন বিবেচনা করে অনুরোধ প্রক্রিয়া করা হবে। পাসওয়ার্ড, PIN বা OTP পাঠাবেন না।</p>
+<p><a href="https://2takarbazar.com/privacy">Privacy Policy</a> · <a href="https://2takarbazar.com">2TBR website</a></p>
+</main>}
