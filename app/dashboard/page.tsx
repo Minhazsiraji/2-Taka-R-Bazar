@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { AdminShell } from '@/components/admin-shell'
 import { requireSuperAdmin } from '@/lib/auth'
+import {reconcilePaidOrders,type OrderAmount} from '@/lib/paid-order-reconciliation'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: '2TBR CRM | Sales overview', robots: { index: false, follow: false } }
@@ -21,6 +22,22 @@ export default async function CRMOverview() {
     db.from('crm_manual_orders').select('id,source,status,payment_status,created_at').eq('is_test',false).order('created_at',{ascending:false}).limit(25)
   ])
   const count = (result: { count: number | null; error: unknown }) => result.error ? 'Unavailable' : result.count ?? 'Unavailable'
+  // Only verified, delivered, non-test orders; quotes are not additional sales.
+  async function paidOrders(source:'launch_orders'|'crm_manual_orders'){
+    try{
+      const rows:OrderAmount[]=[]
+      for(let page=0;page<100;page++){
+        const q=await db.from(source).select('id,subtotal,delivery_fee,total_amount',{count:'exact'}).eq('is_test',false).eq('payment_status','verified').eq(source==='launch_orders'?'fulfillment_stage':'status','delivered').order('id').range(page*500,page*500+499)
+        if(q.error||q.count===null)return null
+        rows.push(...(q.data??[]) as OrderAmount[])
+        if(rows.length===q.count)return reconcilePaidOrders(rows)
+        if(!q.data?.length||rows.length>q.count)return null
+      }
+      return null
+    }catch{return null}
+  }
+  const [paidWebsite,paidSocial]=await Promise.all([paidOrders('launch_orders'),paidOrders('crm_manual_orders')])
+  const bdt=(n:number)=>'BDT '+n.toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2})
   const metrics = [
     ['Social orders', count(social), 'Owner-recorded WhatsApp / Messenger / manual retail orders'],
     ['Delivered social orders', count(socialDelivered), 'Actual delivery confirmed; separate from website orders'],
@@ -55,6 +72,10 @@ export default async function CRMOverview() {
     {errors && <p role="alert" className="error">Some data could not be loaded. Missing metrics are not zero; the activity list may be incomplete.</p>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Operational metrics">
       {metrics.map(([label,value,note]) => <div key={label} className="admin-ops-stat"><p className="card-title">{label}</p><strong className="metric block">{value}</strong><p className="muted mt-1 text-xs">{note}</p></div>)}
+    </section>
+    <section className="card"><h2 className="section-title">Delivered and paid order reconciliation</h2><p className="muted">Gross verified order totals only. Deal and Pool orders already included in website records are not counted again. Not bank balance, net revenue or profit. Returns, actual costs and accounting entries require separate reconciliation.</p>
+      <div className="grid gap-3 sm:grid-cols-2 mt-3">{([['Website',paidWebsite],['Social',paidSocial]] as const).map(([label,r])=><div key={label} className="admin-ops-stat"><strong>{label}</strong>{r?<><p>Paid and delivered: {r.count}</p><p>Products: {bdt(r.goods)}</p><p>Delivery charged: {bdt(r.delivery)}</p><p className="font-bold">Gross order total: {bdt(r.total)}</p></>:<p role="alert">Unavailable: check source access or order totals.</p>}</div>)}</div>
+      {paidWebsite&&paidSocial&&<p className="font-bold mt-3">Combined gross verified order value: {bdt(paidWebsite.total+paidSocial.total)}</p>}
     </section>
     <section className="card">
       <h2 className="section-title">Unified sales activity</h2>

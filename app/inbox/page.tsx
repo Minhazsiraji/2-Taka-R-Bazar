@@ -5,6 +5,7 @@ import {revalidatePath} from 'next/cache'
 import {InboxReadMarker,RefreshInbox,InboxAutoRefresh} from '@/components/inbox-read-marker'
 import {AdminShell} from '@/components/admin-shell'
 import {requireSuperAdmin} from '@/lib/auth'
+import {suggestReply,type CatalogProduct} from '@/lib/sales-assistant'
 export const dynamic='force-dynamic'
 export const metadata={title:'2TBR CRM | Inbox',robots:{index:false,follow:false}}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -78,6 +79,9 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  db.functions.invoke('crm-meta-reply',{body:{action:'status'}}),
  chosen?db.from('crm_outbound_requests').select('id,state,created_at').eq('conversation_id',chosen.id).order('created_at',{ascending:false}).limit(10):Promise.resolve({data:[],error:null})
  ])
+ const latestCustomerMessage=(messages.data??[]).find(m=>m.direction==='inbound'&&!m.is_test)?.body??''
+ const catalog=chosen&&latestCustomerMessage?await db.rpc('get_public_launch_catalog',{p_product_id:null}):{data:null,error:null}
+ const draft=chosen&&latestCustomerMessage?suggestReply(latestCustomerMessage,catalog.error?null:(catalog.data??[]) as CatalogProduct[]):null
  const inboundIds=(messages.data??[]).filter(m=>m.direction==='inbound').map(m=>m.id)
  const receipts=inboundIds.length?await db.from('crm_inbox_reads').select('message_id').in('message_id',inboundIds):{data:[],error:null}
  const readIds=new Set((receipts.data??[]).map(r=>r.message_id))
@@ -107,8 +111,8 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{conver
  <div className="mt-4 grid gap-3">
  <h3 className="font-bold">Customer details</h3>
  <form action={updateContact} className="grid gap-2"><input type="hidden" name="conversation" value={chosen.id}/><label className="grid gap-1">Name<input className="border rounded-md p-2" name="name" defaultValue={person?.display_name??''} required maxLength={120}/></label><label className="grid gap-1">Confirmed Bangladesh mobile (optional)<input name="phone" className="border rounded-md p-2" type="tel" pattern="01[3-9][0-9]{8}" defaultValue={person?.supplied_phone?.replace(/^\+88/,'')??''}/></label><button className="btn-secondary">Save contact</button></form>
- <h3 className="font-bold">Reply to customer</h3>
- {enabled&&channelReady&&within&&!pending&&!outbound.error?<form action={sendReply} className="grid gap-2"><input type="hidden" name="id" value={randomUUID()}/><input type="hidden" name="conversation" value={chosen.id}/><textarea className="border rounded-md p-2" name="body" maxLength={1000} required placeholder="Write a customer service reply"/><label className="flex gap-2 items-start"><input type="checkbox" name="confirmed" required/>I reviewed this reply and its recipient.</label><button className="btn-primary">Send reply</button></form>:<p className="muted">{pending?'An unresolved send requires reconciliation. Do not resend.':!enabled||!channelReady?'Sending is disabled or the channel token is missing.':!within?'The 24-hour service window is closed. Use an approved customer-support channel.':'Reply service unavailable.'}</p>}
+ <h3 className="font-bold">Reply to customer</h3>{draft&&<div className="admin-ops-stat grid gap-2"><strong>Sales assistant suggestion (review required)</strong><p className="muted">Intent: {draft.intent} · {draft.handover?"Human review required":"Catalog-based draft"}. No automatic sends.</p><p className="whitespace-pre-wrap break-words">{draft.reply}</p></div>}
+ {enabled&&channelReady&&within&&!pending&&!outbound.error?<form action={sendReply} className="grid gap-2"><input type="hidden" name="id" value={randomUUID()}/><input type="hidden" name="conversation" value={chosen.id}/><textarea className="border rounded-md p-2" name="body" maxLength={1000} required placeholder="Write a customer service reply" key={chosen.id} defaultValue={draft?.reply.slice(0,1000)??""}/><label className="flex gap-2 items-start"><input type="checkbox" name="confirmed" required/>I reviewed this reply and its recipient.</label><button className="btn-primary">Send reply</button></form>:<p className="muted">{pending?'An unresolved send requires reconciliation. Do not resend.':!enabled||!channelReady?'Sending is disabled or the channel token is missing.':!within?'The 24-hour service window is closed. Use an approved customer-support channel.':'Reply service unavailable.'}</p>}
  {selected?.channel==='whatsapp'&&person?.supplied_phone&&/^\+8801[3-9][0-9]{8}$/.test(person.supplied_phone)&&<a className="btn-secondary" href={'https://wa.me/'+person.supplied_phone.slice(1)} target="_blank" rel="noopener noreferrer">Open WhatsApp chat manually</a>}
  {selected?.channel==='messenger'&&<a className="btn-secondary" href="https://business.facebook.com/latest/inbox/all" target="_blank" rel="noopener noreferrer">Open Meta Business Inbox manually</a>}
  </div><h3 className="font-bold mt-4">Related enquiries</h3>{leads.error?<p role="alert" className="error">Leads unavailable.</p>:<div className="grid gap-2 mt-2">{(leads.data??[]).map(l=><article key={l.id} className="admin-ops-stat"><p className="whitespace-pre-wrap break-words">{l.interest}</p><p className="muted">{l.stage}</p>{l.stage!=='lost'&&<Link className="btn-secondary mt-2" href={'/orders?lead='+l.id}>Confirm retail order from enquiry</Link>}</article>)}</div>}
