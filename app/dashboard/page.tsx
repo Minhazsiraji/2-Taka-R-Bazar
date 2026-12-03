@@ -9,12 +9,12 @@ export default async function CRMOverview() {
   const { supabase: db } = await requireSuperAdmin()
   const [customers, retail, joins, quotes, pending, verified, recentRetail, recentQuotes, social, socialDelivered, recentSocial] = await Promise.all([
     db.from('profiles').select('id', { count: 'exact', head: true }).not('onboarding_completed_at', 'is', null),
-    db.from('launch_orders').select('id', { count: 'exact', head: true }),
+    db.from('launch_orders').select('id', { count: 'exact', head: true }).eq('is_test',false),
     db.from('simple_sale_cycle_members').select('customer_id', { count: 'exact', head: true }),
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }),
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).eq('status', 'payment_submitted'),
     db.from('simple_sale_cycle_quotes').select('id', { count: 'exact', head: true }).not('payment_verified_at', 'is', null),
-    db.from('launch_orders').select('id,customer_id,status,fulfillment_stage,payment_status,created_at').order('created_at', { ascending: false }).limit(25),
+    db.from('launch_orders').select('id,customer_id,status,fulfillment_stage,payment_status,created_at').eq('is_test',false).order('created_at', { ascending: false }).limit(25),
     db.from('simple_sale_cycle_quotes').select('id,customer_id,cycle_id,status,created_at,order_id').order('created_at', { ascending: false }).limit(25),
     db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('is_test',false),
     db.from('crm_manual_orders').select('id',{count:'exact',head:true}).eq('status','delivered').eq('is_test',false),
