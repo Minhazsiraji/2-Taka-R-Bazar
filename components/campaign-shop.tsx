@@ -21,7 +21,7 @@ export function CampaignShop({products,unavailable}:{products:PublicVendorBookin
   if(buy)window.location.assign('/checkout?campaign=1')
  }
  return <main className="public-marketplace-flat min-h-screen bg-white text-slate-900">
-  <header className="border-b border-slate-200"><div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4"><Link href="/" className="font-black text-xl text-teal-800">2 Taka R Bazar</Link><Link className="btn-secondary" href="/checkout?campaign=1">My cart / কার্ট</Link></div></header>
+  <header className="border-b border-slate-200"><div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4"><Link href="/shop" className="font-black text-xl text-teal-800">2 Taka R Bazar</Link><Link className="btn-secondary" href="/checkout?campaign=1">My cart / কার্ট</Link></div></header>
   <section className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
    <p className="text-sm font-black uppercase tracking-wider text-teal-700">Exclusive Products</p>
    <h1 className="mt-2 text-3xl font-black sm:text-5xl">পছন্দের পণ্য, সরাসরি আপনার ঘরে</h1>

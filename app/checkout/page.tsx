@@ -1,6 +1,7 @@
 import {FulfillmentChoice,type SavedDeliveryAddress} from '@/components/fulfillment-choice'
 import Link from 'next/link'
 import {loadLaunchCatalog} from '@/lib/launch-catalog'
+import {loadCampaignCatalog} from '@/lib/campaign-catalog'
 import {createClient} from '@/lib/supabase/server'
 import {LaunchCartCheckout} from '@/components/launch-cart-checkout'
 import {randomUUID} from 'node:crypto'
@@ -12,10 +13,10 @@ import {CURRENT_POLICY_VERSION} from '@/lib/legal'
 import {taka as formatPrice} from '@/lib/format'
 export const dynamic='force-dynamic'
 type Quote={id:string;expires_at:string;lines:Array<{item_id:string;name:string;quantity:number;unit_price:number}>;product_subtotal:number;delivery_fee:number;total_amount:number;fulfillment_method:string;delivery_address:string|null}
-export default async function CheckoutPage({searchParams}:{searchParams:Promise<{error?:string;step?:string;quote?:string;campaign?:string}>}){const query=await searchParams;const launch=await loadLaunchCatalog();if(launch.some(p=>p.launch_enabled)){const db=await createClient();const {data:{user}}=await db.auth.getUser();
+export default async function CheckoutPage({searchParams}:{searchParams:Promise<{error?:string;step?:string;quote?:string;campaign?:string}>}){const query=await searchParams;if(query.campaign==="1"){const db=await createClient();const [{products,unavailable},{data:{user}}]=await Promise.all([loadCampaignCatalog(),db.auth.getUser()]);return <main className="public-marketplace-flat min-h-screen bg-white"><div className="mx-auto max-w-3xl px-4 py-6"><Link className="btn-secondary" href="/shop">Back to shop / কেনাকাটায় ফিরুন</Link><h1 className="my-5 text-2xl font-black">Checkout / চেকআউট</h1>{unavailable?<p role="alert">Shop temporarily unavailable. Please refresh.</p>:<LaunchCartCheckout campaign checkout catalog={products} authenticated={Boolean(user)} error={query.error}/>}</div></main>};const launch=await loadLaunchCatalog();if(launch.some(p=>p.launch_enabled)){const db=await createClient();const {data:{user}}=await db.auth.getUser();
  const {data:profile}=user?await db.from('profiles').select('community_id').eq('id',user.id).maybeSingle():{data:null};
  const {data:pickupPoints}=profile?.community_id?await db.from('pickup_points').select('id,name,address').eq('community_id',profile.community_id).eq('active',true):{data:[]};
- return <CommerceFrame launch title="চেকআউট / Checkout"><LaunchCartCheckout campaign={query.campaign==="1"} checkout catalog={query.campaign==="1"?launch.filter(p=>!p.offer_id):launch} authenticated={Boolean(user)} error={query.error} pickupPoints={pickupPoints??[]}/></CommerceFrame>};const {supabase,profile,isTestFixture}=await requireCommerceCustomer();if(!commerceEnabled())return <CommerceFrame title="চেকআউট / Checkout">
+ return <CommerceFrame launch title="চেকআউট / Checkout"><LaunchCartCheckout checkout catalog={launch} authenticated={Boolean(user)} error={query.error} pickupPoints={pickupPoints??[]}/></CommerceFrame>};const {supabase,profile,isTestFixture}=await requireCommerceCustomer();if(!commerceEnabled())return <CommerceFrame title="চেকআউট / Checkout">
  <section className="rounded-2xl border border-teal-300 p-5">
   <h2 className="text-xl font-black">Pilot booking is available / পাইলট বুকিং চালু</h2>
   <p className="mt-3 text-sm">Full checkout is still being qualified. You can request products now, and 2TBR staff will confirm quantity, price and delivery. No online payment will be collected at booking.</p>

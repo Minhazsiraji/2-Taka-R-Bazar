@@ -1,0 +1,47 @@
+import { PGlite } from '@electric-sql/pglite';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const db=new PGlite();
+const owner='00000000-0000-4000-8000-000000000001',customer='00000000-0000-4000-8000-000000000002',product='00000000-0000-4000-8000-000000000003',product2='00000000-0000-4000-8000-000000000004',key='00000000-0000-4000-8000-000000000005',key2='00000000-0000-4000-8000-000000000006',key3='00000000-0000-4000-8000-000000000007';
+await db.exec(`
+create role anon;create role authenticated;create role service_role;
+create schema auth;create schema private;
+grant usage on schema auth,private to authenticated;
+create table auth.users(id uuid primary key);
+insert into auth.users values('${owner}'),('${customer}');
+create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
+create function private.has_role(u uuid,r text) returns boolean language sql as $$select u='${owner}'::uuid and r='super_admin'$$;
+create table public.products(id uuid primary key);
+insert into public.products values('${product}'),('${product2}');
+create table public.launch_orders(id uuid primary key default gen_random_uuid(),customer_id uuid not null,request_key uuid not null,contact_name text,contact_phone text,address text,fulfillment text,status text default 'requested',subtotal numeric not null check(subtotal>0),delivery_fee numeric,total_amount numeric generated always as(subtotal+coalesce(delivery_fee,0)) stored,payment_status text default 'pending',payment_method text,fulfillment_stage text default 'awaiting_packing',is_test boolean default false,reviewed_by uuid,staff_note text,unique(customer_id,request_key));
+create table public.launch_order_items(order_id uuid references public.launch_orders,offer_id uuid,product_id uuid,quantity int,unit_price numeric);
+create function public.get_public_launch_catalog(p_product_id uuid) returns jsonb language sql as $$select jsonb_agg(jsonb_build_object('product_id',id,'launch_enabled',true,'approved_unit_price',1000)) from public.products$$;
+create function public.launch_submit_order(p_items jsonb,p_request_key uuid,p_name text,p_phone text,p_address text,p_method text,p_terms boolean) returns uuid language plpgsql as $$
+declare oid uuid;
+begin
+ select id into oid from public.launch_orders where customer_id=auth.uid() and request_key=p_request_key;
+ if oid is not null then return oid;end if;
+ insert into public.launch_orders(customer_id,request_key,contact_name,contact_phone,address,fulfillment,subtotal) values(auth.uid(),p_request_key,p_name,p_phone,p_address,p_method,1000) returning id into oid;
+ insert into public.launch_order_items(order_id,product_id,quantity,unit_price) values(oid,(p_items->0->>'product_id')::uuid,1,1000);
+ return oid;
+end $$;
+`);
+await db.exec(await readFile(process.argv[2],'utf8'));
+const q=async(sql,params=[])=>db.query(sql,params);
+const scalar=async(sql,params=[])=>Object.values((await q(sql,params)).rows[0])[0];
+const as=async(role,uid)=>{await db.exec('reset role');await q("select set_config('test.uid',$1,false)",[uid]);await db.exec('set role '+role)};
+const fail=async(fn,msg)=>{await assert.rejects(fn,msg)};
+const address='[Dhaka City — verify boundary] Dhaka / Gulshan — House 12 Road 4';
+const items=JSON.stringify([{product_id:product,quantity:1}]);
+const submit=(k,itemsJson=items)=>scalar('select public.campaign_submit_order($1::jsonb,$2::uuid,$3,$4,$5,true)',[itemsJson,k,'Fictional buyer','01700000000',address]);
+const confirm=(id,discount,fee,commission,attested=true)=>scalar('select public.campaign_confirm_cod($1,$2,$3,$4,$5,$6)',[id,discount,fee,commission,'Agreed by phone',attested]);
+await as('anon','');assert.equal(Number(await scalar('select count(*) from public.campaign_storefront_products')),2);await fail(()=>submit(key),/permission denied/);console.log('PASS anonymous catalog only');
+await as('authenticated',customer);await fail(()=>q('select public.campaign_set_products($1::uuid[])',[[product]]),/Owner access/);await fail(()=>q('update public.campaign_storefront_products set enabled=false'),/permission denied/);console.log('PASS owner-only selection');
+const id=await submit(key);assert.equal(await submit(key),id);await fail(()=>confirm(id,50,0,10),/Owner access/);assert.equal(Number(await scalar('select count(*) from public.campaign_order_adjustments')),0);console.log('PASS submit + idempotency + denied customer confirmation');
+await as('authenticated',owner);await q('select public.campaign_set_products($1::uuid[])',[[product]]);await fail(()=>confirm(id,1000,0,0),/unavailable/);await fail(()=>confirm(id,50,0,0,false),/agreement/);
+await as('authenticated',customer);await fail(()=>submit(key2,JSON.stringify([{product_id:product2,quantity:1}])),/unavailable/);await fail(()=>submit(key2,JSON.stringify([{product_id:product,offer_id:product2,quantity:1}])),/Direct products/);console.log('PASS disabled and shared products rejected');
+await as('authenticated',owner);assert.equal(Number(await confirm(id,100,0,20)),900);await fail(()=>confirm(id,100,0,20),/unavailable/);assert.equal(Number(await scalar('select commission from public.campaign_order_adjustments where order_id=$1',[id])),20);console.log('PASS zero delivery, discount, commission and repeat confirmation');
+await as('authenticated',customer);assert.equal(Number(await scalar('select count(*) from public.campaign_order_adjustments')),0);const id2=await submit(key2);const id3=await submit(key3);
+await as('authenticated',owner);assert.equal(Number(await confirm(id2,50,120,0)),1070);console.log('PASS flexible outside delivery amount');
+await db.exec('reset role');await fail(()=>q("update public.launch_orders set status='confirmed',delivery_fee=0 where id=$1",[id3]),/Use campaign COD/);await fail(()=>q('update public.launch_orders set subtotal=1 where id=$1',[id]),/locked/);assert.deepEqual((await q('select status,payment_method,payment_status,subtotal,discount_amount,delivery_fee,total_amount from public.launch_orders where id=$1',[id])).rows[0],{status:'confirmed',payment_method:'cod',payment_status:'pending',subtotal:'900',discount_amount:'100.00',delivery_fee:'0',total_amount:'900'});console.log('PASS generic approval bypass blocked, confirmed price locked, COD unpaid');
+await db.close();

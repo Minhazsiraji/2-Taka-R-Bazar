@@ -23,7 +23,7 @@ export async function submitLaunchOrder(fd:FormData){
    redirect('/checkout?error=Choose+a+pickup+point+in+your+community')
   address=('Community pickup: '+point.name+' — '+point.address).slice(0,350)
  }else if(method!=='home_delivery'||address.length<10||address.length>350)redirect('/checkout?error=Enter+a+valid+home+delivery+address')
- const {data,error}=await db.rpc('launch_submit_order',{p_items:items,p_request_key:value(fd,'request_key'),p_name:value(fd,'contact_name'),p_phone:value(fd,'contact_phone'),p_address:address,p_method:method,p_terms:fd.get('terms')==='on'})
+ const args={p_items:items,p_request_key:value(fd,'request_key'),p_name:value(fd,'contact_name'),p_phone:value(fd,'contact_phone'),p_address:address,p_terms:fd.get('terms')==='on'};const {data,error}=campaign?await db.rpc('campaign_submit_order',args):await db.rpc('launch_submit_order',{...args,p_method:method})
  if(error)redirect(back+encodeURIComponent(error.message))
  revalidatePath('/');revalidatePath('/admin/launch-orders')
  redirect('/launch-orders/'+data+'?placed=1')

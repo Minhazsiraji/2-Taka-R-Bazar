@@ -5,6 +5,8 @@ import {safeAuthReturnPath, authCallbackUrl, authProviderStatus} from '../lib/au
 test('authentication returns allowlisted paths and rejects external or privileged redirects', () => {
   assert.equal(safeAuthReturnPath('/account/security?ignored=true'), '/account/security')
   assert.equal(safeAuthReturnPath('/checkout'), '/checkout')
+  assert.equal(safeAuthReturnPath('/checkout?campaign=1'), '/checkout?campaign=1')
+  assert.equal(safeAuthReturnPath('/checkout?campaign=1&redirect=evil'), '/checkout')
   const productId='12345678-1234-4123-8123-123456789abc'
   assert.equal(safeAuthReturnPath('/pilot-book?product='+productId),'/pilot-book?product='+productId)
   assert.equal(safeAuthReturnPath('/pilot-bookings'),'/pilot-bookings')

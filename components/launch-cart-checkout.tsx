@@ -57,7 +57,7 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
  const hasShared=lines.some(l=>l.product?.offer_kind==='GROUP_DEAL'||l.product?.offer_kind==='COMMUNITY_POOL')
  const pendingOffers=[...new Map(lines.filter(l=>l.item.offer_id&&(l.product?.offer_kind==='GROUP_DEAL'||l.product?.offer_kind==='COMMUNITY_POOL')).map(l=>[l.item.offer_id!,{id:l.item.offer_id!,title:l.product?.offer_title??l.product?.name??'Group commitment'}])).values()]
  useEffect(()=>{if(loaded&&checkout&&!hasShared&&!unavailable&&!sharedStateError&&lines.length&&!checkoutTracked.current){checkoutTracked.current=true;try{trackMetaBrowser('InitiateCheckout')}catch{}}},[loaded,checkout,hasShared,unavailable,sharedStateError,lines.length])
- if(!loaded)return <p role="status">Loading / লোড হচ্ছে…</p>
+ if(loaded&&campaign&&items.some(i=>i.offer_id))return <section role="alert" className="card p-4">Your existing Deal or Pool selections are preserved. <Link href="/cart" className="underline">Review your original cart</Link> before starting a campaign order.</section>;if(!loaded)return <p role="status">Loading / লোড হচ্ছে…</p>
  if(!lines.length&&!lockedQuotes.length)return <section className="glass-panel rounded-3xl border border-white/80 p-5"><p>Your cart is empty. / আপনার কার্ট খালি।</p><Link className="btn-primary mt-4 inline-block" href={campaign?"/shop":"/#mobile-exclusive"}>Continue shopping / কেনাকাটা করুন</Link></section>
  return <>{error&&<p className="error mb-4" role="alert">{error}</p>}{cartNotice&&<p className="error mb-4" role="alert">{cartNotice}</p>}
  {sharedStateError&&<p role="alert" className="error mb-4">Unable to verify shared commitment status. Do not pay or edit a Group Deal until you refresh.</p>}
@@ -109,7 +109,7 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
   </select>{!pickupPoints.length&&<span className="text-sm">No active pickup points for your nominated community. Choose home delivery.</span>}
  </label>:<label className="grid gap-1">Home delivery address / বাসার ঠিকানা<textarea className="input" name="address" required minLength={10} maxLength={350} autoComplete="street-address"/></label>}</>}
  <p className="text-sm">{campaign?"Delivery charge and any discount will be agreed with you before confirmation. No delivery fee is added now.":"Delivery charges are confirmed by staff before payment. Pickup point must match your account community."}</p>
- <p className="text-sm">We will approve your order and confirm any delivery charge. Your existing bKash/bank payment instructions will appear after approval. / অর্ডার ও ডেলিভারি চার্জ অনুমোদনের পর বিকাশ/ব্যাংকের তথ্য দেখাবে।</p>
+ <p className="text-sm">{campaign?"Submit an order request. We will contact you to agree the final cash-on-delivery amount before confirming. No payment now.":"We will approve your order and confirm any delivery charge. Your existing bKash/bank payment instructions will appear after approval. / অর্ডার ও ডেলিভারি চার্জ অনুমোদনের পর বিকাশ/ব্যাংকের তথ্য দেখাবে।"}</p>
  <label className="flex gap-2"><input type="checkbox" name="terms" required/><span>I accept the <Link className="underline" href="/terms">Terms</Link>, <Link className="underline" href="/return-policy">Return Policy</Link> and <Link className="underline" href="/refund-policy">Refund Policy</Link>. / আমি শর্তাবলিতে সম্মত।</span></label>
  {!unavailable&&<Submit/>}</form>)}
  </>
