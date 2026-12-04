@@ -8,7 +8,7 @@ import {usePathname} from 'next/navigation'
 import {HeaderActionIcon} from '@/components/header-action-icon'
 
 type Status={authenticated:boolean;unread:number;latest:string|null}
-export function NotificationBell(){
+export function NotificationBell({onAuthStatus}:{onAuthStatus?:(authenticated:boolean)=>void}={}){
  const pathname=usePathname()
  const [status,setStatus]=useState<Status>({authenticated:false,unread:0,latest:null})
  const [cartTarget,setCartTarget]=useState<Element|null>(null)
@@ -16,7 +16,7 @@ export function NotificationBell(){
   const target=document.querySelector('.market-header-quick-cart')
   if(target instanceof HTMLElement){target.style.position='relative';setCartTarget(target)}
   else setCartTarget(null)
- },[pathname])
+ },[pathname,onAuthStatus])
  const previous=useRef<Status|null>(null)
  useEffect(()=>{
   const controller=new AbortController()
@@ -31,7 +31,7 @@ export function NotificationBell(){
     if(controller.signal.aborted)return
     const changed=previous.current&&JSON.stringify(previous.current)!==JSON.stringify(next)
     previous.current=next
-    setStatus(next)
+    setStatus(next);onAuthStatus?.(next.authenticated===true)
     if(changed)window.dispatchEvent(new Event('2tbr-notifications-updated'))
    }catch{/* Retain the last known count during a temporary network failure. */}
    finally{running=false}
@@ -42,7 +42,7 @@ export function NotificationBell(){
   window.addEventListener('2tbr-notifications-refresh',refresh)
   document.addEventListener('visibilitychange',refresh)
   return()=>{controller.abort();window.clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener('2tbr-notifications-refresh',refresh);document.removeEventListener('visibilitychange',refresh)}
- },[pathname])
+ },[pathname,onAuthStatus])
  const unread=status.unread
  return <>{cartTarget&&createPortal(<HeaderCartCount/>,cartTarget)}<Link href="/notifications" className="customer-notification-bell relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm" aria-label={unread?`${unread} unread notifications`:'Notifications'} title="Notifications">
   <HeaderActionIcon kind="bell"/>

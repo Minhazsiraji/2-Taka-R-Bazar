@@ -9,7 +9,7 @@ export function PwaRegister() {
 
     const register = () => {
       navigator.serviceWorker
-        .register('/sw.js?v=20260927-notify-logo', { updateViaCache: 'none' })
+        .register('/sw.js?v=20261204-static-only', { updateViaCache: 'none' })
         .catch(() => undefined)
     }
 

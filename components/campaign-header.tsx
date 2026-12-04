@@ -38,14 +38,14 @@ export function CampaignHeader({actionHref='/login',actionLabel='Sign in',storef
  const [signedIn,setSignedIn]=useState(authenticated??false)
  const accountRef=useRef<HTMLDetailsElement>(null)
  useEffect(()=>{
-  if(authenticated!==undefined){setSignedIn(authenticated);return}
+  if(authenticated!==undefined){setSignedIn(authenticated);return}if(campaign)return
   const controller=new AbortController()
   fetch('/api/notifications/status',{cache:'no-store',signal:controller.signal})
    .then(response=>response.ok?response.json():null)
    .then(status=>{if(status&&!controller.signal.aborted)setSignedIn(status.authenticated===true)})
    .catch(()=>{})
   return()=>controller.abort()
- },[authenticated,pathname])
+ },[authenticated,pathname,campaign])
  useEffect(()=>{setMenuOpen(false);accountRef.current?.removeAttribute('open')},[pathname])
  if(storefront)return <header className="public-glass-header market-flat-header" lang={language} aria-label="2-TAKA-R-BAZAR public shop header">
   <div className="market-header-inner">
@@ -62,7 +62,7 @@ export function CampaignHeader({actionHref='/login',actionLabel='Sign in',storef
     <span aria-hidden="true" className="market-search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></span>
     <input id="market-header-product-search" name="q" type="search"
      {...(onSearchChange?{value:searchValue,onChange:(e:React.ChangeEvent<HTMLInputElement>)=>onSearchChange(e.target.value)}:{defaultValue:''})}
-     placeholder={t('Search rice, oil, groceries…','চাল, ডাল, তেল, বাজার খুঁজুন…')} autoComplete="off" enterKeyHint="search"/>
+     placeholder={t('Search rice, oil, groceries…','চাল, ডাল, তেল, বাজার খুঁজুন…')} autoComplete="off" maxLength={100} enterKeyHint="search"/>
     <button className="public-search-submit" type="submit" aria-label={t('Search','খুঁজুন')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
    </form>
    <div className="market-header-actions">
@@ -76,7 +76,7 @@ export function CampaignHeader({actionHref='/login',actionLabel='Sign in',storef
       title={language==='bn'?'Switch to English':'বাংলায় পরিবর্তন করুন'}>{language==='bn'?'EN':'BAN'}</button>
     </div>
     <ThemeToggle/>
-    <NotificationBell/>
+    <NotificationBell onAuthStatus={campaign?setSignedIn:undefined}/>
     <details className="public-account-menu" ref={accountRef} onKeyDown={e=>{if(e.key==='Escape')accountRef.current?.removeAttribute('open')}}>
      <summary className="public-account-trigger" aria-label={t('Account menu','অ্যাকাউন্ট মেনু')} title={t('Account','অ্যাকাউন্ট')}><HeaderActionIcon kind="profile"/></summary>
      <nav className="public-account-panel" aria-label={t('Account navigation','অ্যাকাউন্ট নেভিগেশন')}>
@@ -116,7 +116,7 @@ export function CampaignHeader({actionHref='/login',actionLabel='Sign in',storef
   <div className="public-header-actions flex shrink-0 items-center gap-2">
    {onLanguageChange&&<button type="button" className="public-header-language" onClick={()=>onLanguageChange(language==='bn'?'en':'bn')} aria-label={language==='bn'?'Switch to English':'বাংলায় পরিবর্তন করুন'}>{language==='bn'?'EN':'BAN'}</button>}
    <ThemeToggle/>
-   <NotificationBell/>
+   <NotificationBell onAuthStatus={campaign?setSignedIn:undefined}/>
    <Link href={actionHref} className="public-header-action btn-secondary shrink-0 px-4 text-xs sm:px-5 sm:text-sm" aria-label={actionLabel}>{actionCopy}</Link>
   </div>
  </header>

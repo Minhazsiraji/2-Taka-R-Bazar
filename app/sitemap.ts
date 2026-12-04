@@ -1,13 +1,15 @@
 import type { MetadataRoute } from 'next'
 import { SEO_UPDATED_AT, SITE_URL } from '@/lib/site'
 import {createClient} from '@/lib/supabase/server'
+import {loadCampaignCatalog} from '@/lib/campaign-catalog'
+import {productUrl} from '@/lib/campaign-seo'
 
 export const dynamic='force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date(SEO_UPDATED_AT)
   const staticPages: MetadataRoute.Sitemap = [
-    { url: SITE_URL, lastModified, changeFrequency: 'weekly', priority: 1 },
+    { url: SITE_URL+'/shop', changeFrequency: 'daily', priority: 0.9 },{ url: SITE_URL, lastModified, changeFrequency: 'weekly', priority: 1 },
     { url: SITE_URL+'/about', lastModified, changeFrequency: 'monthly', priority: 0.9 },
     { url: SITE_URL+'/faq', lastModified, changeFrequency: 'monthly', priority: 0.8 },
     { url: SITE_URL+'/privacy', lastModified, changeFrequency: 'monthly', priority: 0.6 },
@@ -31,6 +33,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }
       if(!data||data.length<500)break
     }
-    return [...staticPages,...products]
+    const {products:campaign,unavailable}=await loadCampaignCatalog();return [...staticPages,...products,...(!unavailable?campaign.map(p=>({url:productUrl(p.product_id),changeFrequency:"daily" as const,priority:0.8})):[])]
   }catch{return staticPages}
 }

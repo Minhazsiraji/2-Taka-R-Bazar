@@ -1,6 +1,6 @@
-const CACHE = '2-taka-r-bazar-shell-v5'
+const CACHE = '2-taka-r-bazar-shell-v6-static-only'
 const BRAND_ICON = '/notification-icon-v2.png?v=20260927'
-const SHELL = ['/','/login','/manifest.webmanifest',BRAND_ICON]
+const SHELL = ['/manifest.webmanifest',BRAND_ICON]
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -9,21 +9,24 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('2-taka-r-bazar-shell-') && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   )
 })
 
 self.addEventListener('fetch', event => {
   const request = event.request
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return
-  event.respondWith(fetch(request).then(response => {
-    if (response.ok && request.destination !== 'document') {
-      const copy = response.clone()
-      caches.open(CACHE).then(cache => cache.put(request, copy))
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin || request.destination === 'document') return
+  if (!(url.pathname.startsWith('/_next/static/') || ['/manifest.webmanifest','/brand-mark-teal.svg','/notification-icon-v2.png'].includes(url.pathname))) return
+  event.respondWith(caches.open(CACHE).then(cache=>cache.match(request)).then(cached => cached || fetch(request).then(async response => {
+    const control = response.headers.get('cache-control') || ''
+    if(response.ok && response.type === 'basic' && !/(private|no-store|no-cache)/i.test(control)){
+      const cache = await caches.open(CACHE)
+      await cache.put(request,response.clone()).catch(()=>{})
     }
     return response
-  }).catch(() => caches.match(request).then(cached => cached || caches.match('/login'))))
+  })))
 })
 
 self.addEventListener('push', event => {

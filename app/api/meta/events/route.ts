@@ -2,7 +2,7 @@ import {NextResponse} from 'next/server'
 export const dynamic='force-dynamic'
 const allowed=new Set(['PageView','ViewContent','AddToCart','InitiateCheckout'])
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const pathAllowed=(p:string)=>p==='/'||p==='/products'||p==='/shop'||p==='/cart'||p==='/checkout'||/^\/(products|vendor-products|preview-live\/product)\/[0-9a-f-]{36}$/i.test(p)
+const pathAllowed=(p:string)=>p==='/'||p==='/products'||p==='/shop'||p==='/cart'||p==='/checkout'||/^\/(products|vendor-products|preview-live\/product|shop\/item)\/[0-9a-f-]{36}$/i.test(p)
 const response=(status:number)=>new NextResponse(null,{status,headers:{'Cache-Control':'no-store'}})
 const seen=new Map<string,{count:number;until:number}>()
 function limited(key:string){const now=Date.now();if(seen.size>=5000){for(const [k,v] of seen){if(v.until<now)seen.delete(k)}if(seen.size>=5000)return true}const old=seen.get(key);if(!old||old.until<now){seen.set(key,{count:1,until:now+60000});return false}return ++old.count>30}
@@ -19,7 +19,7 @@ export async function POST(req:Request){
  const raw=await req.text();if(raw.length>4096)return response(413)
  const b=JSON.parse(raw)
  if(!allowed.has(b.event)||!uuid.test(b.eventID??'')||typeof b.path!=='string'||!pathAllowed(b.path))return response(400)
- if(b.event==='ViewContent'&&!/^\/(products|vendor-products|preview-live\/product)\/[0-9a-f-]{36}$/i.test(b.path))return response(400)
+ if(b.event==='ViewContent'&&!/^\/(products|vendor-products|preview-live\/product|shop\/item)\/[0-9a-f-]{36}$/i.test(b.path))return response(400)
  if(b.event==='InitiateCheckout'&&b.path!=='/checkout')return response(400)
  const user_data:Record<string,string>={client_ip_address:ip,client_user_agent:agent}
  for(const name of ['_fbp','_fbc']){const match=(req.headers.get('cookie')??'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));const value=match?.slice(name.length+1);if(value&&/^fb\.1\.\d{10,16}\.[A-Za-z0-9._-]{1,200}$/.test(value))user_data[name.slice(1)]=value}

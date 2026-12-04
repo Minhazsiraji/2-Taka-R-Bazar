@@ -43,8 +43,10 @@ function shouldNoIndex(pathname: string) {
 export async function proxy(request: NextRequest) {
   const response = await updateSession(request)
 
+  if (request.nextUrl.pathname==='/shop' && request.nextUrl.searchParams.has('q')) response.headers.set('X-Robots-Tag','noindex, follow');
   if (shouldNoIndex(request.nextUrl.pathname)) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
+    response.headers.set('Cache-Control', 'private, no-store, max-age=0')
   }
 
   return response

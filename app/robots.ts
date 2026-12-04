@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/site'
 
 const PRIVATE_PATHS = [
-  '/login',
+  '/cart', '/checkout', '/account', '/launch-orders', '/api/', '/login',
   '/signup',
   '/auth/',
   '/admin/',
@@ -29,7 +29,7 @@ const PRIVATE_PATHS = [
   '/qr/',
 ]
 
-const PUBLIC_PATHS = ['/', '/about', '/privacy', '/terms', '/return-policy', '/refund-policy', '/faq', '/llms.txt', '/p/', '/bn/p/']
+const PUBLIC_PATHS = ['/', '/about', '/privacy', '/terms', '/return-policy', '/refund-policy', '/faq', '/llms.txt', '/shop', '/p/', '/bn/p/']
 
 export default function robots(): MetadataRoute.Robots {
   return {
