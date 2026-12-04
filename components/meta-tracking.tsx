@@ -7,7 +7,7 @@ const id=process.env.NEXT_PUBLIC_META_PIXEL_ID??''
 type Choice='allow'|'deny'|null
 type Fbq=((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue?:unknown[][];loaded?:boolean;version?:string;push?:Fbq}
 type W=Window&{fbq?:Fbq;_fbq?:Fbq;__tbrPixelInitialized?:boolean}
-export const publicTrackingPath=(p:string)=>p==='/'||p==='/products'||p==='/shop'||p==='/cart'||p==='/checkout'||/^\/(products|vendor-products|preview-live\/product|shop\/item)\/[0-9a-f-]{36}$/i.test(p)
+export const publicTrackingPath=(p:string)=>p==='/'||p==='/products'||p==='/shop'||p==='/cart'||p==='/checkout'||/^\/(products|vendor-products|preview-live\/product|shop\/item|shop)\/[0-9a-f-]{36}$/i.test(p)
 function safeLocation(){return window.location.protocol==='https:'&&window.location.hostname==='2takarbazar.com'&&publicTrackingPath(window.location.pathname)&&[...new URLSearchParams(window.location.search)].every(([k,v])=>(['fbclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'].includes(k)||(['/checkout','/cart'].includes(window.location.pathname)&&k==='campaign'&&v==='1'))&&v.length<=200&&/^[A-Za-z0-9_.~+ -]*$/.test(v))&&!window.location.hash}
 function readChoice():Choice{try{const v=localStorage.getItem(key);return v==='allow'&&document.cookie.split(';').some(c=>c.trim()===key+'=allow')?'allow':v==='deny'?'deny':null}catch{return null}}
 function consent(){return readChoice()==='allow'}
@@ -56,7 +56,7 @@ export function MetaTracking(){
   const eventID=trackMetaBrowser('PageView')
   if(!eventID)return
   last.current=pathname
-  if(/^\/(products|vendor-products|preview-live\/product|shop\/item)\/[0-9a-f-]{36}$/i.test(pathname))trackMetaBrowser('ViewContent',{content_ids:[pathname.split('/').at(-1)],content_type:'product'})
+  if(/^\/(products|vendor-products|preview-live\/product|shop\/item|shop)\/[0-9a-f-]{36}$/i.test(pathname))trackMetaBrowser('ViewContent',{content_ids:[pathname.split('/').at(-1)],content_type:'product'})
  },[choice,pathname])
  // Tracking has no floating banner or persistent overlay on shopping pages.
  return null
