@@ -29,13 +29,19 @@ export function trackMetaBrowser(event:'PageView'|'ViewContent'|'AddToCart'|'Ini
   const previous=document.cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('_fbc='))
   if(!previous?.endsWith('.'+click))document.cookie='_fbc=fb.1.'+Date.now()+'.'+click+'; Path=/; Max-Age=7776000; SameSite=Lax; Secure'
  }
+ // Create a consented first-party browser identifier if the Pixel has not set one yet.
+ const existingFbp=document.cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('_fbp='))?.slice(5)
+ if(!existingFbp){
+  const random=crypto.getRandomValues(new Uint32Array(1))[0]
+  document.cookie='_fbp=fb.1.'+Date.now()+'.'+random+'; Path=/; Max-Age=7776000; SameSite=Lax; Secure'
+ }
  if(!install())return
  const eventID=crypto.randomUUID()
  ;(window as W).fbq?.('trackSingle',id,event,params,{eventID})
  if(process.env.NEXT_PUBLIC_META_CAPI_ENABLED==='true')void fetch('/api/meta/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event,eventID,path:window.location.pathname,params}),keepalive:true}).catch(()=>undefined)
  return eventID
 }
-function useChoice(){
+export function useMetaChoice(){
  const [choice,setChoice]=useState<Choice>(null),[ready,setReady]=useState(false)
  useEffect(()=>{
   const refresh=()=>{setChoice(readChoice());setReady(true)}
@@ -46,7 +52,7 @@ function useChoice(){
 }
 export function MetaTracking(){
  const pathname=usePathname()
- const {choice}=useChoice()
+ const {choice}=useMetaChoice()
  const last=useRef('')
  useEffect(()=>{
   const w=window as W
@@ -61,8 +67,8 @@ export function MetaTracking(){
  // Tracking has no floating banner or persistent overlay on shopping pages.
  return null
 }
-export function MetaPrivacyChoices(){
- const {choice,ready}=useChoice()
+export function MetaPrivacyChoices({compact=false}:{compact?:boolean}={}){
+ const {choice,ready}=useMetaChoice()
  const [error,setError]=useState(false)
  function choose(v:'allow'|'deny'){
   setError(false)
@@ -75,8 +81,9 @@ export function MetaPrivacyChoices(){
   }catch{setError(true)}
   window.dispatchEvent(new Event(changeEvent))
  }
- if(!ready||!/^\d{5,30}$/.test(id))return null
+ if(!ready||!/^\d{5,30}$/.test(id)||(compact&&choice!==null))return null
  return <section aria-label="Advertising measurement preferences" className="mt-4 rounded-xl border border-slate-200 p-4">
+  {compact&&<p className="text-sm">Allow optional Meta ad measurement using shopping activity and browser identifiers? Shopping is available either way. / ঐচ্ছিক বিজ্ঞাপন পরিমাপের অনুমতি দেবেন? অনুমতি ছাড়াও কেনাকাটা করা যাবে। <a href="/privacy" className="underline">Privacy / গোপনীয়তা</a></p>}
   <p className="font-bold" role="status">{choice==='allow'?'Optional advertising measurement is on.':'Optional advertising measurement is off.'}</p>
   <p className="text-sm" lang="bn">{choice==='allow'?'ঐচ্ছিক বিজ্ঞাপন পরিমাপ চালু আছে।':'ঐচ্ছিক বিজ্ঞাপন পরিমাপ বন্ধ আছে।'}</p>
   <div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn-primary" disabled={choice==='allow'} onClick={()=>choose('allow')}>Allow / অনুমতি দিন</button><button type="button" className="btn-secondary" disabled={choice==='deny'} onClick={()=>choose('deny')}>Decline / অনুমতি প্রত্যাহার</button></div>
