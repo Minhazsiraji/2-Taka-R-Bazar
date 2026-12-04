@@ -29,10 +29,11 @@ test('preferences are voluntarily selectable and revocable',()=>{
  assert.match(privacy,/Shopping and checkout do not depend on permission/)
 })
 
-test('inline consent is visible without blocking checkout, and identifiers require permission',()=>{
+test('compact footer consent is visible without blocking checkout, and identifiers require permission',()=>{
  const shop=readFileSync('components/campaign-shop.tsx','utf8'),checkout=readFileSync('components/launch-cart-checkout.tsx','utf8')
- assert.match(shop,/<MetaPrivacyChoices compact\/>/)
- assert.match(checkout,/<MetaPrivacyChoices compact\/>/)
+ assert.match(shop,/<footer[^>]*>[\s\S]*<MetaPrivacyChoices compact\/>/)
+ assert.ok(shop.indexOf('<MetaPrivacyChoices compact/>')>shop.indexOf('<footer'))
+ assert.match(checkout,/<Submit\/>\}[\s\S]*<MetaPrivacyChoices compact\/>/)
  assert.match(checkout,/lines\.length,metaChoice\]/)
  assert.match(source,/compact&&choice!==null/)
  assert.ok(source.indexOf('!consent()||!safeLocation()')<source.indexOf("document.cookie='_fbp="))
