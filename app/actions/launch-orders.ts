@@ -11,11 +11,20 @@ import {validCampaignName,validCampaignPhone} from '@/lib/campaign-contact.mjs'
 import {sendVerifiedWebsiteNotice} from '@/lib/verified-website-notices'
 const value=(fd:FormData,k:string)=>String(fd.get(k)??'').trim()
 export async function submitLaunchOrder(fd:FormData){
- const db=await createClient();const {data:{user}}=await db.auth.getUser()
- const campaign=value(fd,'campaign')==='1';const back=campaign?'/checkout?campaign=1&error=':'/checkout?error=';if(!user)redirect(campaign?'/login?next=%2Fcheckout%3Fcampaign%3D1':'/login?next=%2Fcheckout')
+ const db=await createClient();let {data:{user}}=await db.auth.getUser()
+ const campaign=value(fd,'campaign')==='1';const back=campaign?'/checkout?campaign=1&error=':'/checkout?error=';if(!user&&(!campaign||process.env.CAMPAIGN_GUEST_CHECKOUT_ENABLED!=='true'))redirect(campaign?'/login?next=%2Fcheckout%3Fcampaign%3D1':'/login?next=%2Fcheckout')
  if(campaign&&(!validCampaignName(value(fd,'contact_name'))||!validCampaignPhone(value(fd,'contact_phone'))))redirect(back+'Enter+a+name+of+at+least+4+characters+and+valid+11-digit+Bangladesh+mobile+number');let items:unknown=[];try{items=JSON.parse(value(fd,'items'))}catch{redirect(back+'Invalid+cart')}
  const method=value(fd,'fulfillment')
  let address=value(fd,'address');if(campaign){if(method!=='home_delivery'||!Array.isArray(items)||items.length<1||items.length>6||items.some(i=>!i||i.offer_id))redirect(back+'Invalid+campaign+cart');const formatted=formatCampaignAddress(value(fd,'district'),value(fd,'thana'),address);if(!formatted)redirect(back+'Select+a+valid+district+and+thana+and+enter+your+address');address=formatted}
+ if(!user){
+  // A guest receives a new isolated session, never an existing account selected by phone.
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  if(!campaign||process.env.CAMPAIGN_GUEST_CHECKOUT_ENABLED!=='true'||fd.get('terms')!=='on'||!uuid.test(value(fd,'request_key'))||!Array.isArray(items)||items.some(i=>typeof i?.product_id!=='string'||!uuid.test(i.product_id)||!Number.isInteger(i.quantity)||i.quantity<1||i.quantity>100)||new Set(items.map(i=>i.product_id)).size!==items.length)redirect(back+'Check+your+cart+and+accept+the+terms')
+  const session=await db.auth.signInAnonymously()
+  if(session.error||!session.data.session||!session.data.user?.is_anonymous)redirect(back+'Guest+checkout+is+temporarily+unavailable.+Please+try+again+or+contact+support')
+  user=session.data.user
+ }
+ if(user.is_anonymous&&!campaign)redirect('/checkout?error=Sign+in+with+a+verified+account+for+community+orders')
  if(method==='pickup'){
   const pickupId=value(fd,'pickup_point_id')
   if(!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(pickupId))redirect('/checkout?error=Select+a+pickup+point')
@@ -60,7 +69,7 @@ export async function reviewLaunchOrder(fd:FormData){
 }
 
 export async function revokeCampaignMeasurement(){
- const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect('/login?next=%2Fprivacy');
+ const db=await createClient();let {data:{user}}=await db.auth.getUser();if(!user)redirect('/login?next=%2Fprivacy');
  const {error}=await db.rpc('meta_campaign_revoke');redirect('/privacy?order_measurement='+(error?'failed':'revoked'));
 }
 
