@@ -25,8 +25,10 @@ export async function POST(req:Request){
  for(const name of ['_fbp','_fbc']){const match=(req.headers.get('cookie')??'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));const value=match?.slice(name.length+1);if(value&&/^fb\.1\.\d{10,16}\.[A-Za-z0-9._-]{1,200}$/.test(value))user_data[name.slice(1)]=value}
  const custom_data:Record<string,unknown>={}
  if(b.event==='ViewContent'){custom_data.content_ids=[b.path.split('/').at(-1)];custom_data.content_type='product'}
- if(b.event==='AddToCart'&&Array.isArray(b.params?.content_ids)&&b.params.content_ids.length<=20&&b.params.content_ids.every((x:unknown)=>typeof x==='string'&&uuid.test(x))){custom_data.content_ids=b.params.content_ids;custom_data.content_type='product'}
+ if(['AddToCart','InitiateCheckout'].includes(b.event)&&Array.isArray(b.params?.content_ids)&&b.params.content_ids.length<=20&&b.params.content_ids.every((x:unknown)=>typeof x==='string'&&uuid.test(x))){custom_data.content_ids=b.params.content_ids;custom_data.content_type='product'}
+ if(['AddToCart','InitiateCheckout'].includes(b.event)&&Number.isInteger(b.params?.num_items)&&b.params.num_items>0&&b.params.num_items<=2000)custom_data.num_items=b.params.num_items
  const r=await fetch('https://graph.facebook.com/v27.0/'+dataset+'/events',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({data:[{event_name:b.event,event_id:b.eventID,event_time:Math.floor(Date.now()/1000),action_source:'website',event_source_url:'https://2takarbazar.com'+b.path,user_data,custom_data}]}),signal:AbortSignal.timeout(5000)})
- return response(r.ok?204:502)
+ const receipt=await r.json().catch(()=>null)
+ return response(r.ok&&receipt?.events_received===1?204:502)
  }catch{return response(503)}
 }
