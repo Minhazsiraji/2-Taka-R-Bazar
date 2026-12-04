@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import {launchOrderState} from '@/lib/launch-order-state.mjs'
 import {notFound,redirect} from 'next/navigation'
 import {createClient} from '@/lib/supabase/server'
 import {CommerceFrame} from '@/components/commerce-frame'
@@ -16,6 +17,9 @@ export default async function LaunchOrderPage({params,searchParams}:{params:Prom
  if(!order)notFound()
  const [{data:items},{data:payees},{data:legacyFlag}]=await Promise.all([db.from('launch_order_items').select('product_name,package_size,quantity,unit_price').eq('order_id',id),db.rpc('launch_payment_options',{p_order:id}),db.rpc('launch_order_has_unsettled_shared_item',{p_order:id})])
  const legacyShared=legacyFlag===true
+ const state=launchOrderState(order)
+ const progress=['requested','awaiting_packing','packing','packed','dispatched','completed']
+ const active=progress.indexOf(state)
  const stages:Record<string,string>={awaiting_packing:'Approved / অনুমোদিত',packing:'Packing / প্যাকিং চলছে',packed:'Packed / প্যাকিং সম্পন্ন',dispatched:order.fulfillment==='pickup'?'Ready for pickup / সংগ্রহের জন্য প্রস্তুত':'Dispatched / ডেলিভারির জন্য পাঠানো হয়েছে',delivered:'Completed / সম্পন্ন'}
  const options=(payees??[]) as Payee[];const cash=(v:number)=>'৳'+Number(v).toLocaleString('en-BD')
  const content=<>
@@ -23,7 +27,8 @@ export default async function LaunchOrderPage({params,searchParams}:{params:Prom
  {!order.is_test&&<MetaOrderConversions orderIds={[id]}/>}{order.is_test&&<p role="status" className="mb-3 rounded-xl border p-3">Test order — not eligible for confirmation, payment or delivery.</p>}
  <section className="glass-panel rounded-3xl border border-white/80 p-5"><h2 className="text-xl font-black">{legacyShared?'Preliminary request #':'Order #'}{id.slice(0,8).toUpperCase()}</h2>
  {legacyShared&&<p role="alert" className="mt-2 font-semibold">This request was created before your community's final tier price and delivery fee were confirmed. It is NOT an approved or payable order. Do not send payment. A separate final quote and your acceptance are required. / এটি চূড়ান্ত অর্ডার নয়। এখন পেমেন্ট করবেন না।</p>}
- <p className="mt-2">{legacyShared?'Awaiting final quote and customer consent / চূড়ান্ত মূল্য ও সম্মতির অপেক্ষায়':order.status==='requested'?'Awaiting manual approval / অনুমোদনের অপেক্ষায়':order.status==='confirmed'?(stages[order.fulfillment_stage]??'Approved / অনুমোদিত'):'Cancelled / বাতিল'}</p>
+ <p className="mt-2">{legacyShared?'Awaiting final quote and customer consent / চূড়ান্ত মূল্য ও সম্মতির অপেক্ষায়':state==='test'?'Test order':state==='requested'?'Awaiting manual approval / অনুমোদনের অপেক্ষায়':state==='payment_review'?'Delivered — payment verification pending / পেমেন্ট যাচাইয়ের অপেক্ষায়':state==='cancelled'?'Cancelled / বাতিল':state==='unknown'?'Status unavailable / অবস্থা জানা যায়নি':stages[order.fulfillment_stage]??'Status unavailable'}</p>
+ {!legacyShared&&!order.is_test&&active>=0&&<ol aria-label="Order progress" className="my-4 grid gap-1 text-sm">{['Order received / অর্ডার পাওয়া গেছে','Confirmed / নিশ্চিত','Packing / প্যাকিং চলছে','Packed / প্রস্তুত','Dispatched or ready / পাঠানো হয়েছে বা সংগ্রহের জন্য প্রস্তুত','Completed / সম্পন্ন'].map((label,i)=><li key={label} aria-current={i===active?'step':undefined} className={i<=active?'font-semibold':'opacity-60'}>{i<active?'✓ ':i===active?'● ':'○ '}{label}</li>)}</ol>}
  <ul className="my-4 space-y-2">{(items??[]).map((i,n)=><li key={n}>{i.product_name} · {i.package_size} × {i.quantity} — {cash(Number(i.unit_price)*i.quantity)}</li>)}</ul>
  <p>{legacyShared?'Estimated products / আনুমানিক পণ্য':'Products / পণ্য'}: {cash(Number(order.subtotal)+Number(order.discount_amount??0))}</p>{Number(order.discount_amount)>0&&<p>Agreed discount / ছাড়: -{cash(order.discount_amount)}</p>}<p>Delivery / ডেলিভারি: {legacyShared?'Not quoted / এখনও নির্ধারিত নয়':order.delivery_fee===null?'To be confirmed / নিশ্চিত করা হবে':cash(order.delivery_fee)}</p><p className="mt-3 text-xl font-black">{legacyShared?'Not payable — estimated products / এখন পেমেন্ট নয়':order.delivery_fee===null?'Subtotal / পণ্যের মোট':order.campaign_order?'Final COD / চূড়ান্ত মূল্য':'Total / সর্বমোট'}: {cash(order.total_amount)}</p><p className="mt-3">{order.contact_name} · {order.address}</p>{order.staff_note&&<p className="mt-3">{order.staff_note}</p>}</section>
  {!legacyShared&&order.status==='confirmed'&&!order.payment_method&&order.payment_status==='pending'&&<section className="glass-panel mt-5 rounded-3xl border border-white/80 p-5"><h2 className="text-xl font-black">Cash on delivery / ক্যাশ অন ডেলিভারি</h2><form action={selectLaunchCod} className="grid gap-3 mt-3"><input type="hidden" name="order_id" value={id}/><label className="flex gap-2"><input type="checkbox" name="confirmed" required/>I agree to the confirmed total and will pay when receiving the order. / মোট টাকা পণ্য গ্রহণের সময় পরিশোধ করব।</label><button className="btn-primary" type="submit">Confirm COD / ক্যাশ অন ডেলিভারি নিশ্চিত করুন</button></form></section>}
