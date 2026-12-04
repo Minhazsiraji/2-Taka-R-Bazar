@@ -111,8 +111,8 @@ export function PushNotificationManager({ publicKey, serverHasSubscription }: { 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">Device alerts</p>
-          <h2 className="mt-1 text-xl font-black">Pool reminders on this device</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">In-app notifications are always active. Enable browser/PWA notifications to receive important pool, confirmation, pickup and review reminders even when the app is not open.</p>
+          <h2 className="mt-1 text-xl font-black">Order and community reminders on this device</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">In-app notifications are always active. Enable browser/PWA notifications to receive important order confirmation, packing, dispatch, completion and community reminders even when the app is not open.</p>
         </div>
         {enabled && permission === 'granted' ? (
           <button type="button" onClick={disablePush} disabled={busy} className="btn-secondary shrink-0">{busy ? 'Working…' : 'Disable on this device'}</button>
