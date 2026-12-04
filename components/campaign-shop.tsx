@@ -1,6 +1,5 @@
 'use client'
 import Link from 'next/link'
-import {MetaPrivacyChoices} from '@/components/meta-tracking'
 import {CampaignShopFaq} from '@/components/campaign-shop-faq'
 import {campaignImage} from '@/lib/campaign-images'
 import {useState} from 'react'
@@ -44,7 +43,7 @@ export function CampaignShop({products,unavailable,initialLanguage,hasLanguageCo
     </article>
    })}</div>}
   </section>
-  <CampaignShopFaq/><footer className="campaign-shop-footer"><div className="mx-auto max-w-3xl px-3"><MetaPrivacyChoices compact/></div><nav aria-label="Shop policies" className="campaign-policy-links"><Link href="/privacy">Privacy &amp; advertising preferences</Link><Link href="/terms">Terms</Link><Link href="/return-policy">Return policy</Link><Link href="/refund-policy">Refund policy</Link></nav></footer>
+  <CampaignShopFaq/><footer className="campaign-shop-footer"><nav aria-label="Shop policies" className="campaign-policy-links"><Link href="/privacy">Privacy &amp; advertising preferences</Link><Link href="/terms">Terms</Link><Link href="/return-policy">Return policy</Link><Link href="/refund-policy">Refund policy</Link></nav></footer>
   {added&&<aside className="campaign-added" role="status"><strong>{added} added to your cart.</strong><div className="campaign-added-actions"><a className="btn-primary" href="/cart?campaign=1">View cart</a><button type="button" className="btn-secondary" onClick={()=>setAdded('')}>Continue shopping</button></div></aside>}
  </CampaignFrame>
 }

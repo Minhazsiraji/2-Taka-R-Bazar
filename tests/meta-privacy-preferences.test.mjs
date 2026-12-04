@@ -29,11 +29,10 @@ test('preferences are voluntarily selectable and revocable',()=>{
  assert.match(privacy,/Shopping and checkout do not depend on permission/)
 })
 
-test('compact footer consent is visible without blocking checkout, and identifiers require permission',()=>{
+test('campaign privacy controls leave checkout and the policy link available',()=>{
  const shop=readFileSync('components/campaign-shop.tsx','utf8'),checkout=readFileSync('components/launch-cart-checkout.tsx','utf8')
- assert.match(shop,/<footer[^>]*>[\s\S]*<MetaPrivacyChoices compact\/>/)
- assert.ok(shop.indexOf('<MetaPrivacyChoices compact/>')>shop.indexOf('<footer'))
- assert.match(checkout,/<Submit\/>\}[\s\S]*<MetaPrivacyChoices compact\/>/)
+ assert.match(shop,/<footer[^>]*>[\s\S]*href="\/privacy"/)
+ assert.match(checkout,/<Submit\/>/)
  assert.match(checkout,/checkoutReady,lines,metaChoice\]/)
  assert.match(source,/compact&&choice==='deny'&&!error/)
  assert.ok(source.indexOf('!consent()||!safeLocation()')<source.indexOf("document.cookie='_fbp="))
@@ -47,12 +46,14 @@ test('compact footer consent is visible without blocking checkout, and identifie
  assert.match(source,/Independent server fallback/)
 })
 
-test('mobile prompt offers Skip on the left and Allow data on the right',()=>{
- const mobile=source.split('if(mobileTop){')[1].split('const footerVisibility')[0]
- assert.match(mobile,/!publicTrackingPath\(pathname\)/)
- assert.match(mobile,/choice!==null&&!error/)
- assert.match(mobile,/md:hidden/)
- assert.match(mobile,/choose\('deny'\)\}>Skip<.*\n.*choose\('allow'\)\}>Allow data</)
- assert.match(source,/choice===null&&publicTrackingPath\(pathname\)\?'hidden md:flex'/)
- assert.match(readFileSync('components/pwa-register.tsx','utf8'),/<MetaPrivacyChoices mobileTop \/>/)
+test('campaign prompt floats above the chat stack and dismisses after either choice',()=>{
+ const floating=source.split('if(floating){')[1].split('if(compact)')[0]
+ assert.match(floating,/!publicTrackingPath\(pathname\)/)
+ assert.match(floating,/choice!==null/)
+ assert.match(floating,/choose\('deny'\)\}>Skip<[\s\S]*choose\('allow'\)\}>Allow data</)
+ const frame=readFileSync('components/campaign-frame.tsx','utf8')
+ assert.match(frame,/<div className="campaign-chat-links"[^>]*>\s*<MetaPrivacyChoices floating\/>\s*<a/)
+ assert.equal(readFileSync('components/pwa-register.tsx','utf8').includes('MetaPrivacyChoices'),false)
+ const css=readFileSync('app/campaign-shell.css','utf8')
+ assert.match(css,/\.campaign-data-choice\s*\{[^}]*position: absolute;[^}]*bottom: calc\(100% \+/)
 })

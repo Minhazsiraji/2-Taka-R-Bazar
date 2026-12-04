@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {trackWebsiteEvent} from '@/lib/website-analytics'
-import {trackMetaBrowser,MetaPrivacyChoices,useMetaChoice} from '@/components/meta-tracking'
+import {trackMetaBrowser,useMetaChoice} from '@/components/meta-tracking'
 import Link from 'next/link'
 import {readLaunchCart,writeLaunchCart,type LaunchCartItem} from '@/lib/launch-cart'
 import {setSimpleSaleCommitmentQuantity} from '@/app/actions/simple-offer-joins'
@@ -127,6 +127,6 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
  <p className="text-sm">{campaign?"Submit an order request. We will contact you to agree the final cash-on-delivery amount before confirming. No payment now.":"We will approve your order and confirm any delivery charge. Your existing bKash/bank payment instructions will appear after approval. / অর্ডার ও ডেলিভারি চার্জ অনুমোদনের পর বিকাশ/ব্যাংকের তথ্য দেখাবে।"}</p>
  <label className="flex gap-2"><input type="checkbox" name="terms" required/><span>I accept the <Link className="underline" href="/terms">Terms</Link>, <Link className="underline" href="/return-policy">Return Policy</Link> and <Link className="underline" href="/refund-policy">Refund Policy</Link>. / আমি শর্তাবলিতে সম্মত।</span></label>
  
- {!unavailable&&<Submit/>}{campaign&&<MetaPrivacyChoices compact/>}</form>)}
+ {!unavailable&&<Submit/>}</form>)}
  </>
 }

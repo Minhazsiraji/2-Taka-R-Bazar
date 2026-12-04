@@ -2,8 +2,15 @@
 .campaign-shell { padding-bottom: 16px; }
 .campaign-dock { display: none; }
 .campaign-chat-links { position: fixed; right: 14px; bottom: 20px; z-index: 85; display: flex; flex-direction: column; gap: 8px; }
-.campaign-chat-links a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; box-shadow: 0 2px 8px #0003; }
-.campaign-chat-links svg { width: 25px; height: 25px; }
+.campaign-chat-links > a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; box-shadow: 0 2px 8px #0003; }
+.campaign-chat-links > a > svg { width: 25px; height: 25px; }
+.campaign-data-choice {
+ position: absolute;
+ right: 0;
+ bottom: calc(100% + 14px);
+ width: min(300px, calc(100vw - 32px));
+ pointer-events: auto;
+}
 .campaign-added { position: fixed; z-index: 110; right: 16px; bottom: 20px; width: min(340px, calc(100vw - 32px)); padding: 16px; background: var(--cx-surface,white); color: var(--cx-text,#0f172a); border: 1px solid #94a3b8; border-radius: 16px; box-shadow: 0 8px 24px #0003; }
 .campaign-added-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 @media(max-width:767px) {
@@ -47,6 +54,10 @@ body.site-glass-root > .campaign-chat-links > a {pointer-events:auto!important; 
 .campaign-shell .campaign-cart-actions a {display:flex!important;justify-content:center;align-items:center;text-align:center;min-height:46px!important;min-width:0!important;padding:8px!important;pointer-events:auto!important;font-size:13px;white-space:normal!important;}
 @media(max-width:767px){
  body.site-glass-root > .campaign-chat-links {inset:auto max(10px,env(safe-area-inset-right,0px)) calc(180px + env(safe-area-inset-bottom,0px)) auto!important; width:40px!important;}
+ .campaign-data-choice {
+  bottom: calc(100% + 10px);
+  width: calc(100vw - max(10px, env(safe-area-inset-right, 0px)) - max(10px, env(safe-area-inset-left, 0px)));
+ }
  body.site-glass-root > .campaign-chat-links > a {width:40px!important;height:40px!important;}
  body.site-glass-root:has(.campaign-added) > .campaign-chat-links {bottom:calc(220px + env(safe-area-inset-bottom,0px))!important;}
  body.site-glass-root:has(.campaign-cart-panel) > .campaign-chat-links {bottom:auto!important;top:35%!important;}
