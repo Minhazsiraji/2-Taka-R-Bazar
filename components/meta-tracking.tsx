@@ -1,21 +1,24 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {usePathname} from 'next/navigation'
-const key='2tbr-marketing-consent-v1'
+const key='2tbr-marketing-consent-v2'
+const legacyKey='2tbr-marketing-consent-v1'
 const changeEvent='2tbr-marketing-consent-changed'
 const id=process.env.NEXT_PUBLIC_META_PIXEL_ID??''
 type Choice='allow'|'deny'|null
-type Fbq=((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue?:unknown[][];loaded?:boolean;version?:string;push?:Fbq}
+type Fbq=((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue?:IArguments[];loaded?:boolean;version?:string;push?:Fbq}
 type W=Window&{fbq?:Fbq;_fbq?:Fbq;__tbrPixelInitialized?:boolean}
 export const publicTrackingPath=(p:string)=>p==='/'||p==='/products'||p==='/shop'||p==='/cart'||p==='/checkout'||/^\/(products|vendor-products|preview-live\/product|shop\/item|shop)\/[0-9a-f-]{36}$/i.test(p)
-function safeLocation(){return window.location.protocol==='https:'&&window.location.hostname==='2takarbazar.com'&&publicTrackingPath(window.location.pathname)&&[...new URLSearchParams(window.location.search)].every(([k,v])=>(['fbclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'].includes(k)||(['/checkout','/cart'].includes(window.location.pathname)&&k==='campaign'&&v==='1'))&&v.length<=200&&/^[A-Za-z0-9_.~+ -]*$/.test(v))&&!window.location.hash}
-function readChoice():Choice{try{const v=localStorage.getItem(key);return v==='allow'&&document.cookie.split(';').some(c=>c.trim()===key+'=allow')?'allow':v==='deny'?'deny':null}catch{return null}}
+function safeLocation(){return window.location.protocol==='https:'&&window.location.hostname==='2takarbazar.com'&&publicTrackingPath(window.location.pathname)}
+// Pixel can see the full URL; server receives only the approved pathname.
+function safePixelLocation(){return [...new URLSearchParams(window.location.search)].every(([k,v])=>(['fbclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'].includes(k)||(['/checkout','/cart'].includes(window.location.pathname)&&k==='campaign'&&v==='1'))&&v.length<=200&&/^[A-Za-z0-9_.~+ -]*$/.test(v))&&!window.location.hash}
+function readChoice():Choice{try{const v=document.cookie.split(';').map(c=>c.trim()).find(c=>c.startsWith(key+'='))?.slice(key.length+1);return v==='allow'||v==='deny'?v:null}catch{return null}}
 function consent(){return readChoice()==='allow'}
 function install(){
  const w=window as W
  if(w.__tbrPixelInitialized)return true
  if(w.fbq)return false // Do not double-initialize an unrelated integration.
- const f: Fbq=(...args)=>{if(f.callMethod)f.callMethod(...args);else f.queue?.push(args)}
+ const f: Fbq=function(...args:unknown[]){if(f.callMethod)f.callMethod.apply(f,args);else f.queue?.push(arguments)}
  f.queue=[];f.push=f;f.loaded=true;f.version='2.0';w.fbq=f;w._fbq=f
  f('consent','grant');f('set','autoConfig',false,id);f('init',id)
  const script=document.createElement('script');script.async=true;script.src='https://connect.facebook.net/en_US/fbevents.js';document.head.appendChild(script);w.__tbrPixelInitialized=true
@@ -35,9 +38,9 @@ export function trackMetaBrowser(event:'PageView'|'ViewContent'|'AddToCart'|'Ini
   const random=crypto.getRandomValues(new Uint32Array(1))[0]
   document.cookie='_fbp=fb.1.'+Date.now()+'.'+random+'; Path=/; Max-Age=7776000; SameSite=Lax; Secure'
  }
- if(!install())return
  const eventID=crypto.randomUUID()
- ;(window as W).fbq?.('trackSingle',id,event,params,{eventID})
+ // Pixel blockers must never prevent the first-party CAPI fallback.
+ try{if(safePixelLocation()&&install())(window as W).fbq?.('trackSingle',id,event,params,{eventID})}catch{/* Independent server fallback. */}
  if(process.env.NEXT_PUBLIC_META_CAPI_ENABLED==='true')void fetch('/api/meta/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event,eventID,path:window.location.pathname,params}),keepalive:true}).catch(()=>undefined)
  return eventID
 }
@@ -75,18 +78,19 @@ export function MetaPrivacyChoices({compact=false}:{compact?:boolean}={}){
   try{
    // Revocation immediately stops future events, even if browser storage is unavailable.
    if(v==='deny'){(window as W).fbq?.('consent','revoke');document.cookie=key+'=; Path=/; Max-Age=0; SameSite=Lax; Secure';for(const name of ['_fbp','_fbc'])document.cookie=name+'=; Path=/; Max-Age=0; SameSite=Lax; Secure'}
-   localStorage.setItem(key,v)
+   document.cookie=legacyKey+'=; Path=/; Max-Age=0; SameSite=Lax; Secure'
    document.cookie=key+'='+v+'; Path=/; Max-Age=15552000; SameSite=Lax; Secure'
    if(v==='allow'&&!consent())setError(true)
+   if(v==='deny')void fetch('/api/meta/revoke-order-measurement',{method:'POST',keepalive:true}).then(r=>{if(!r.ok)setError(true)}).catch(()=>setError(true))
   }catch{setError(true)}
   window.dispatchEvent(new Event(changeEvent))
  }
  if(!ready||!/^\d{5,30}$/.test(id)||(compact&&choice!==null))return null
  return <section aria-label="Advertising measurement preferences" className="mt-4 rounded-xl border border-slate-200 p-4">
-  {compact&&<p className="text-sm">Allow optional Meta ad measurement using shopping activity and browser identifiers? Shopping is available either way. / ঐচ্ছিক বিজ্ঞাপন পরিমাপের অনুমতি দেবেন? অনুমতি ছাড়াও কেনাকাটা করা যাবে। <a href="/privacy" className="underline">Privacy / গোপনীয়তা</a></p>}
+  <p className="text-sm">One optional choice: share public shopping activity, browser/IP and advertising identifiers, product IDs and your order's verified total with Meta for advertising measurement, including completed purchases for up to 30 days after checkout. Shopping works either way. / একবার অনুমতি দিন: কেনাকাটা ও সম্পন্ন অর্ডারের ঐচ্ছিক বিজ্ঞাপন পরিমাপ। অনুমতি ছাড়াও কেনাকাটা করা যাবে। <a href="/privacy" className="underline">Privacy / গোপনীয়তা</a></p>
   <p className="font-bold" role="status">{choice==='allow'?'Optional advertising measurement is on.':'Optional advertising measurement is off.'}</p>
   <p className="text-sm" lang="bn">{choice==='allow'?'ঐচ্ছিক বিজ্ঞাপন পরিমাপ চালু আছে।':'ঐচ্ছিক বিজ্ঞাপন পরিমাপ বন্ধ আছে।'}</p>
   <div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn-primary" disabled={choice==='allow'} onClick={()=>choose('allow')}>Allow / অনুমতি দিন</button><button type="button" className="btn-secondary" disabled={choice==='deny'} onClick={()=>choose('deny')}>Decline / অনুমতি প্রত্যাহার</button></div>
-  {error&&<p role="alert">Your browser could not save the preference. Optional tracking remains off unless permission is saved.</p>}
+  {error&&<p role="alert">Preference update or pending-order withdrawal could not be confirmed. Retry withdrawal in Privacy settings.</p>}
  </section>
 }
