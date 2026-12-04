@@ -6,7 +6,7 @@ const privacy=readFileSync('app/privacy/page.tsx','utf8')
 const endpoint=readFileSync('app/api/meta/events/route.ts','utf8')
 
 test('optional advertising tracker does not render shopping overlays',()=>{
- const tracker=source.split('export function MetaTracking(){')[1].split('export function MetaPrivacyChoices(){')[0]
+ const tracker=source.split('export function MetaTracking(){')[1].split('export function MetaPrivacyChoices(')[0]
  assert.match(tracker,/return null/)
  assert.doesNotMatch(tracker,/<aside|<button|className=/)
  assert.match(privacy,/<MetaPrivacyChoices\s*\/>/)
@@ -27,4 +27,16 @@ test('preferences are voluntarily selectable and revocable',()=>{
  assert.match(source,/Max-Age=15552000/)
  assert.match(source,/dispatchEvent\(new Event\(changeEvent\)\)/)
  assert.match(privacy,/Shopping and checkout do not depend on permission/)
+})
+
+test('inline consent is visible without blocking checkout, and identifiers require permission',()=>{
+ const shop=readFileSync('components/campaign-shop.tsx','utf8'),checkout=readFileSync('components/launch-cart-checkout.tsx','utf8')
+ assert.match(shop,/<MetaPrivacyChoices compact\/>/)
+ assert.match(checkout,/<MetaPrivacyChoices compact\/>/)
+ assert.match(checkout,/lines\.length,metaChoice\]/)
+ assert.match(source,/compact&&choice!==null/)
+ assert.ok(source.indexOf('!consent()||!safeLocation()')<source.indexOf("document.cookie='_fbp="))
+ assert.match(source,/crypto\.getRandomValues/)
+ assert.match(source,/if\(click&&/)
+ assert.doesNotMatch(checkout,/name="meta_order_measurement"[^>]*(required|defaultChecked)/)
 })
