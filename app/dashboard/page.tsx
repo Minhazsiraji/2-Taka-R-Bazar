@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import {launchOrderState} from '@/lib/launch-order-state.mjs'
 import { AdminShell } from '@/components/admin-shell'
 import { requireSuperAdmin } from '@/lib/auth'
 import {reconcilePaidOrders,type OrderAmount} from '@/lib/paid-order-reconciliation'
@@ -55,7 +56,7 @@ export default async function CRMOverview() {
   ]
   const entries = [
     ...(recentSocial.data ?? []).map(x=>({id:x.id,kind:'Social / '+x.source,status:x.status,payment:x.payment_status,date:x.created_at})),
-    ...(recentRetail.data ?? []).map(x => ({ id: x.id, kind: 'Retail', status: x.status==='confirmed'&&x.fulfillment_stage!=='awaiting_packing'?x.fulfillment_stage:x.status, payment: x.payment_status, date: x.created_at })),
+    ...(recentRetail.data ?? []).map(x => ({ id: x.id, kind: 'Retail', status: launchOrderState(x), payment: x.payment_status, date: x.created_at })),
     ...(recentQuotes.data ?? []).map(x => ({ id: x.id, kind: 'Deal / Pool quote', status: x.status, payment: 'See settlement', date: x.created_at }))
   ].sort((a,b) => b.date.localeCompare(a.date)).slice(0,25)
   const errors = [customers,retail,joins,quotes,pending,verified,recentRetail,recentQuotes,social,socialDelivered,recentSocial].some(x=>x.error)
