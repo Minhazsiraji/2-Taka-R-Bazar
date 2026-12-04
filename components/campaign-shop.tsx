@@ -31,6 +31,7 @@ export function CampaignShop({products,unavailable,initialLanguage,hasLanguageCo
   <section id="campaign-products" className="campaign-shop-container mx-auto px-4">
    <p className="text-sm font-black uppercase tracking-wider text-teal-700">Exclusive Products</p>
    <h1 className="mt-2 text-3xl font-black sm:text-5xl">{detail?detail.name:<>খেজুরের গুড়, রস ও পছন্দের গ্রোসারি</>}</h1>
+   <MetaPrivacyChoices compact/>
    {detail&&<Link href="/shop" className="underline text-sm">All products / সব পণ্য</Link>}
 
    {notice&&<p className="mt-4 font-semibold text-teal-800" role="status">{notice} <Link className="underline" href="/cart?campaign=1">View cart</Link></p>}
