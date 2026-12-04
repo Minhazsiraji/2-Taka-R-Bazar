@@ -11,8 +11,10 @@ export async function POST(req:Request){
  // No event transmission unless explicitly configured; production only. No Purchase or Lead accepted from browsers.
  const dataset=process.env.META_DATASET_ID??'',token=process.env.META_CAPI_ACCESS_TOKEN??'',pixel=process.env.NEXT_PUBLIC_META_PIXEL_ID??''
  if(process.env.META_CAPI_ENABLED!=='true'||!token||!/^\d{5,30}$/.test(dataset)||dataset!==pixel)return response(503)
- if(new URL(req.url).hostname!=='2takarbazar.com'||req.headers.get('origin')!=='https://2takarbazar.com'||req.headers.get('sec-fetch-site')!=='same-origin')return response(403)
- if(!/(?:^|;\s*)2tbr-marketing-consent-v1=allow(?:;|$)/.test(req.headers.get('cookie')??''))return response(403)
+ if(new URL(req.url).hostname!=='2takarbazar.com'||req.headers.get('origin')!=='https://2takarbazar.com'||(req.headers.has('sec-fetch-site')&&req.headers.get('sec-fetch-site')!=='same-origin'))return response(403)
+ const cookies=req.headers.get('cookie')??''
+ const current=cookies.split(';').map(c=>c.trim()).find(c=>c.startsWith('2tbr-marketing-consent-v2='))
+ if(current?current!=='2tbr-marketing-consent-v2=allow':!/(?:^|;\s*)2tbr-marketing-consent-v1=allow(?:;|$)/.test(cookies))return response(403)
  const ip=req.headers.get('cf-connecting-ip')??'',agent=req.headers.get('user-agent')??''
  if(!ip||ip.length>64||!agent||agent.length>1024||limited(ip))return response(429)
  if(Number(req.headers.get('content-length')??0)>4096)return response(413)
