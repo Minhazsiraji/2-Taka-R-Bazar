@@ -4,7 +4,7 @@ import {NotificationInboxRefresh} from '@/components/notification-inbox-refresh'
 import { AppShell } from '@/components/app-shell'
 import { PushNotificationManager } from '@/components/push-notification-manager'
 import { markAllNotificationsRead, markNotificationRead } from '@/app/actions/notifications'
-import { requireOnboardedUser } from '@/lib/auth'
+import { getViewer } from '@/lib/auth'
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('en-BD', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' }).format(new Date(value))
@@ -12,7 +12,7 @@ function formatDate(value: string) {
 
 export default async function NotificationsPage({searchParams}:{searchParams:Promise<{error?:string}>}) {
   const query=await searchParams
-  const { supabase, user, roles } = await requireOnboardedUser()
+  const { supabase, user, roles } = await getViewer()
   const [{ data: notifications }, { data: publicKey }, { data: hasPush }] = await Promise.all([
     supabase.from('notifications').select('id,kind,title,body,href,priority,read_at,created_at,dedupe_key').eq('user_id', user.id).order('created_at', { ascending: false }).limit(100),
     supabase.rpc('get_push_public_key'),
@@ -70,7 +70,7 @@ export default async function NotificationsPage({searchParams}:{searchParams:Pro
           <div>
             <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">Customer journey</p>
             <h1 className="mt-1 text-3xl font-black tracking-tight">Notifications</h1>
-            <p className="mt-1 text-sm text-slate-600">Pool publish, deadlines, final price, confirmation, pickup, savings and review reminders appear here automatically.</p>
+            <p className="mt-1 text-sm text-slate-600">Order confirmation, packing, dispatch, delivery, pool updates and review reminders appear here automatically.</p>
           </div>
           {unread > 0 && <form action={markAllNotificationsRead}><button className="btn-secondary">Mark all read ({unread})</button></form>}
         </div>
