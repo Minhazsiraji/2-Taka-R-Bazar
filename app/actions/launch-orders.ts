@@ -1,6 +1,7 @@
 'use server'
 import {redirect} from 'next/navigation'
 import {cookies,headers} from 'next/headers'
+import {dispatchCampaignEvent,campaignMeasurementConfigured} from '@/lib/campaign-meta-dispatch'
 import {revalidatePath} from 'next/cache'
 import {createClient} from '@/lib/supabase/server'
 import {requireAdmin} from '@/lib/auth'
@@ -27,12 +28,13 @@ export async function submitLaunchOrder(fd:FormData){
  }else if(method!=='home_delivery'||address.length<10||address.length>350)redirect('/checkout?error=Enter+a+valid+home+delivery+address')
  const args={p_items:items,p_request_key:value(fd,'request_key'),p_name:value(fd,'contact_name'),p_phone:value(fd,'contact_phone'),p_address:address,p_terms:fd.get('terms')==='on'};const {data,error}=campaign?await db.rpc('campaign_submit_order',args):await db.rpc('launch_submit_order',{...args,p_method:method})
  if(error)redirect(back+encodeURIComponent(error.message))
- if(campaign&&fd.get('meta_order_measurement')==='on'&&process.env.META_CAMPAIGN_AUTOMATION_ENABLED==='true'&&!user.is_anonymous){
+ if(campaign&&fd.get('meta_order_measurement')==='on'&&campaignMeasurementConfigured()&&!user.is_anonymous){
   try{
    const h=await headers(),jar=await cookies(),ip=h.get('cf-connecting-ip'),agent=h.get('user-agent');
    const match=(name:string)=>{const v=jar.get(name)?.value??'';return /^fb\.1\.\d{10,16}\.[A-Za-z0-9._-]{1,200}$/.test(v)?v:null};
    if(h.get('host')==='2takarbazar.com'&&ip&&ip.length<=64&&agent&&agent.length<=1024){
-    await db.rpc('meta_campaign_register',{p_order:data,p_ip:ip,p_agent:agent,p_fbp:match('_fbp'),p_fbc:match('_fbc')});
+    const reg=await db.rpc('meta_campaign_register',{p_order:data,p_ip:ip,p_agent:agent,p_fbp:match('_fbp'),p_fbc:match('_fbc')});
+    if(!reg.error&&reg.data===true)await dispatchCampaignEvent(db,data,'Lead');
    }
   }catch{/* Optional measurement never blocks a genuine order. Failed consent registration means no background send. */}
  }
