@@ -1,5 +1,6 @@
 import 'server-only'
 import type {createClient} from '@/lib/supabase/server'
+import {facebookBrowserCookie,facebookClickCookie} from '@/lib/website-measurement'
 type Db=Awaited<ReturnType<typeof createClient>>
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function campaignMeasurementConfigured(){
@@ -23,7 +24,10 @@ export async function dispatchCampaignEvent(db:Db,id:string,event:'Lead'|'Purcha
   const custom_data:Record<string,unknown>={content_type:'product',content_ids:c.content_ids}
   if(event==='Purchase'){custom_data.currency='BDT';custom_data.value=Number(c.value)}
   const user_data:Record<string,string>={client_ip_address:c.user_data.client_ip_address,client_user_agent:c.user_data.client_user_agent}
-  for(const k of ['fbp','fbc']){if(typeof c.user_data[k]==='string'&&/^fb\.1\.\d{10,16}\.[A-Za-z0-9._-]{1,200}$/.test(c.user_data[k]))user_data[k]=c.user_data[k]}
+  for(const [key,pattern] of [['fbp',facebookBrowserCookie],['fbc',facebookClickCookie]] as const){
+   const value=c.user_data[key]
+   if(typeof value==='string'&&pattern.test(value))user_data[key]=value
+  }
   try{
    const r=await fetch('https://graph.facebook.com/v27.0/'+process.env.META_DATASET_ID+'/events',{method:'POST',headers:{Authorization:'Bearer '+process.env.META_CAPI_ACCESS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({data:[{event_name:event,event_id:c.event_id,event_time:c.event_time,action_source:'website',event_source_url:'https://2takarbazar.com/shop',user_data,custom_data}]}),signal:AbortSignal.timeout(5000)})
    const receipt=await r.json().catch(()=>null)

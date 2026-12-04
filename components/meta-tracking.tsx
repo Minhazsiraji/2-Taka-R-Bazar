@@ -1,18 +1,18 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {usePathname} from 'next/navigation'
-const key='2tbr-marketing-consent-v2'
+import {cookieValue, facebookBrowserCookie, facebookClick, marketingConsentCookie as key, productTrackingPath, publicTrackingPath, validEventPath, type FunnelEvent} from '@/lib/website-measurement'
+import {trackWebsiteEvent} from '@/lib/website-analytics'
 const legacyKey='2tbr-marketing-consent-v1'
 const changeEvent='2tbr-marketing-consent-changed'
 const id=process.env.NEXT_PUBLIC_META_PIXEL_ID??''
 type Choice='allow'|'deny'|null
 type Fbq=((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue?:IArguments[];loaded?:boolean;version?:string;push?:Fbq}
 type W=Window&{fbq?:Fbq;_fbq?:Fbq;__tbrPixelInitialized?:boolean}
-export const publicTrackingPath=(p:string)=>p==='/'||p==='/products'||p==='/shop'||p==='/cart'||p==='/checkout'||/^\/(products|vendor-products|preview-live\/product|shop\/item|shop)\/[0-9a-f-]{36}$/i.test(p)
 function safeLocation(){return window.location.protocol==='https:'&&window.location.hostname==='2takarbazar.com'&&publicTrackingPath(window.location.pathname)}
 // Pixel can see the full URL; server receives only the approved pathname.
-function safePixelLocation(){return [...new URLSearchParams(window.location.search)].every(([k,v])=>(['fbclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'].includes(k)||(['/checkout','/cart'].includes(window.location.pathname)&&k==='campaign'&&v==='1'))&&v.length<=200&&/^[A-Za-z0-9_.~+ -]*$/.test(v))&&!window.location.hash}
-function readChoice():Choice{try{const v=document.cookie.split(';').map(c=>c.trim()).find(c=>c.startsWith(key+'='))?.slice(key.length+1);return v==='allow'||v==='deny'?v:null}catch{return null}}
+function safePixelLocation(){return [...new URLSearchParams(window.location.search)].every(([k,v])=>(['fbclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'].includes(k)||(['/checkout','/cart'].includes(window.location.pathname)&&k==='campaign'&&v==='1'))&&(k==='fbclid'?facebookClick.test(v):v.length<=200&&/^[A-Za-z0-9_.~+ -]*$/.test(v)))&&!window.location.hash}
+function readChoice():Choice{try{const v=cookieValue(document.cookie,key);return v==='allow'||v==='deny'?v:null}catch{return null}}
 function consent(){return readChoice()==='allow'}
 function install(){
  const w=window as W
@@ -24,17 +24,17 @@ function install(){
  const script=document.createElement('script');script.async=true;script.src='https://connect.facebook.net/en_US/fbevents.js';document.head.appendChild(script);w.__tbrPixelInitialized=true
  return true
 }
-export function trackMetaBrowser(event:'PageView'|'ViewContent'|'AddToCart'|'InitiateCheckout',params:Record<string,unknown>={}){
- if(typeof window==='undefined'||!/^\d{5,30}$/.test(id)||!consent()||!safeLocation())return
+export function trackMetaBrowser(event:FunnelEvent,params:Record<string,unknown>={}){
+ if(typeof window==='undefined'||!/^\d{5,30}$/.test(id)||!consent()||!safeLocation()||!validEventPath(event,window.location.pathname))return
  // Capture only a real consented ad click, never invent a click identifier.
  const click=new URLSearchParams(window.location.search).get('fbclid')
- if(click&&/^[A-Za-z0-9._-]{1,200}$/.test(click)){
-  const previous=document.cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('_fbc='))
+ if(click&&facebookClick.test(click)){
+  const previous=cookieValue(document.cookie,'_fbc')
   if(!previous?.endsWith('.'+click))document.cookie='_fbc=fb.1.'+Date.now()+'.'+click+'; Path=/; Max-Age=7776000; SameSite=Lax; Secure'
  }
  // Create a consented first-party browser identifier if the Pixel has not set one yet.
- const existingFbp=document.cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('_fbp='))?.slice(5)
- if(!existingFbp){
+ const existingFbp=cookieValue(document.cookie,'_fbp')
+ if(!existingFbp||!facebookBrowserCookie.test(existingFbp)){
   const random=crypto.getRandomValues(new Uint32Array(1))[0]
   document.cookie='_fbp=fb.1.'+Date.now()+'.'+random+'; Path=/; Max-Age=7776000; SameSite=Lax; Secure'
  }
@@ -57,6 +57,13 @@ export function MetaTracking(){
  const pathname=usePathname()
  const {choice}=useMetaChoice()
  const last=useRef('')
+ const lastFirstParty=useRef('')
+ useEffect(()=>{
+  if(lastFirstParty.current===pathname)return
+  lastFirstParty.current=pathname
+  trackWebsiteEvent('PageView')
+  if(productTrackingPath(pathname))trackWebsiteEvent('ViewContent')
+ },[pathname])
  useEffect(()=>{
   const w=window as W
   if(!/^\d{5,30}$/.test(id)||choice!=='allow'||!consent()||!safeLocation()){last.current='';if(w.__tbrPixelInitialized)w.fbq?.('consent','revoke');return}
@@ -65,7 +72,7 @@ export function MetaTracking(){
   const eventID=trackMetaBrowser('PageView')
   if(!eventID)return
   last.current=pathname
-  if(/^\/(products|vendor-products|preview-live\/product|shop\/item|shop)\/[0-9a-f-]{36}$/i.test(pathname))trackMetaBrowser('ViewContent',{content_ids:[pathname.split('/').at(-1)],content_type:'product'})
+  if(productTrackingPath(pathname))trackMetaBrowser('ViewContent',{content_ids:[pathname.split('/').at(-1)],content_type:'product'})
  },[choice,pathname])
  // Tracking has no floating banner or persistent overlay on shopping pages.
  return null
@@ -77,19 +84,23 @@ export function MetaPrivacyChoices({compact=false}:{compact?:boolean}={}){
   setError(false)
   try{
    // Revocation immediately stops future events, even if browser storage is unavailable.
-   if(v==='deny'){(window as W).fbq?.('consent','revoke');document.cookie=key+'=; Path=/; Max-Age=0; SameSite=Lax; Secure';for(const name of ['_fbp','_fbc'])document.cookie=name+'=; Path=/; Max-Age=0; SameSite=Lax; Secure'}
+   if(v==='deny'){(window as W).fbq?.('consent','revoke');document.cookie=key+'=; Path=/; Max-Age=0; SameSite=Lax; Secure';for(const name of ['_fbp','_fbc']){
+    const expired=name+'=; Path=/; Max-Age=0; SameSite=Lax; Secure'
+    document.cookie=expired
+    document.cookie=expired+'; Domain=2takarbazar.com'
+   }}
    document.cookie=legacyKey+'=; Path=/; Max-Age=0; SameSite=Lax; Secure'
    document.cookie=key+'='+v+'; Path=/; Max-Age=15552000; SameSite=Lax; Secure'
-   if(v==='allow'&&!consent())setError(true)
+   if(readChoice()!==v)setError(true)
    if(v==='deny')void fetch('/api/meta/revoke-order-measurement',{method:'POST',keepalive:true}).then(r=>{if(!r.ok)setError(true)}).catch(()=>setError(true))
   }catch{setError(true)}
   window.dispatchEvent(new Event(changeEvent))
  }
- if(!ready||!/^\d{5,30}$/.test(id)||(compact&&choice!==null))return null
+ if(!ready||!/^\d{5,30}$/.test(id)||(compact&&choice==='deny'&&!error))return null
  if(compact)return <section aria-label="Advertising measurement preferences" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 py-2 text-xs leading-relaxed">
   <span>Optional Meta ad measurement. <a href="/privacy" className="underline">Privacy &amp; settings</a></span>
-  <button type="button" className="underline font-semibold" onClick={()=>choose('allow')}>Allow / অনুমতি দিন</button>
-  <button type="button" className="underline" onClick={()=>choose('deny')}>Decline / না</button>
+  {choice!=='allow'&&<button type="button" className="underline font-semibold" onClick={()=>choose('allow')}>Allow / অনুমতি দিন</button>}
+  <button type="button" className="underline" onClick={()=>choose('deny')}>{choice==='allow'?'Turn off / বন্ধ করুন':'Decline / না'}</button>
   {error&&<span role="alert">Preference not saved. <a href="/privacy" className="underline">Privacy settings</a></span>}
  </section>
  return <section aria-label="Advertising measurement preferences" className="mt-4 rounded-xl border border-slate-200 p-4">

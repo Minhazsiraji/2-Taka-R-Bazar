@@ -27,7 +27,7 @@ const pilotStatus:Record<string,string>={
 }
 
 export default async function CommerceOrdersPage({searchParams}:{searchParams:Promise<{campaign?:string}>}){
- const {supabase,user}=await requireUser();if((await searchParams).campaign==="1"){const {data,error}=await supabase.from("launch_orders").select("id,status,fulfillment_stage,total_amount,payment_status,is_test").eq("customer_id",user.id).eq("campaign_order",true).order("created_at",{ascending:false}).limit(50);return <CampaignFrame {...await getCustomerLanguage()}><section className="mx-auto max-w-3xl px-4 py-6"><h1 className="mb-4 text-2xl font-black">My orders</h1>{error?<p role="alert">Orders unavailable</p>:<><MetaOrderConversions orderIds={(data??[]).filter(o=>!o.is_test).slice(0,10).map(o=>o.id)}/>{(data??[]).map(o=><article key={o.id} className="glass-panel mb-3 rounded-2xl p-4"><Link href={"/launch-orders/"+o.id} className="font-bold">Order #{o.id.slice(0,8).toUpperCase()}</Link><p>{launchOrderState(o).replaceAll('_',' ')} · {o.payment_status} · {formatPrice(o.total_amount)}</p></article>)}{!data?.length&&<p>No campaign orders yet.</p>}</>}<Link href="/shop" className="btn-primary mt-4 inline-block">Continue shopping</Link></section></CampaignFrame>}
+ const {supabase,user}=await requireUser();if((await searchParams).campaign==="1"){const {data,error}=await supabase.from("launch_orders").select("id,status,fulfillment_stage,total_amount,payment_status,is_test").eq("customer_id",user.id).eq("campaign_order",true).order("created_at",{ascending:false}).limit(50);return <CampaignFrame {...await getCustomerLanguage()}><section className="mx-auto max-w-3xl px-4 py-6"><h1 className="mb-4 text-2xl font-black">My orders</h1>{error?<p role="alert">Orders unavailable</p>:<>{(data??[]).map(o=><article key={o.id} className="glass-panel mb-3 rounded-2xl p-4"><Link href={"/launch-orders/"+o.id} className="font-bold">Order #{o.id.slice(0,8).toUpperCase()}</Link><p>{launchOrderState(o).replaceAll('_',' ')} · {o.payment_status} · {formatPrice(o.total_amount)}</p></article>)}{!data?.length&&<p>No campaign orders yet.</p>}</>}<Link href="/shop" className="btn-primary mt-4 inline-block">Continue shopping</Link></section></CampaignFrame>}
  // Separate customer-visible read models. Pilot booking is NOT a paid
  // Commerce order and must never create an order, inventory or Finance row here.
  const [commerce,pilot,launch]=await Promise.all([
@@ -35,12 +35,12 @@ export default async function CommerceOrdersPage({searchParams}:{searchParams:Pr
   supabase.from('pilot_booking_requests')
    .select('id,product_name,quantity,status,fulfillment_method,confirmed_unit_price,confirmed_delivery_fee,staff_note,created_at')
    .eq('customer_id',user.id).order('created_at',{ascending:false}).limit(50),
-  supabase.from('launch_orders').select('id,status,fulfillment_stage,total_amount,payment_status,created_at,is_test').eq('customer_id',user.id).order('created_at',{ascending:false}).limit(50),
+  supabase.from('launch_orders').select('id,status,fulfillment_stage,total_amount,payment_status,created_at,is_test,campaign_order').eq('customer_id',user.id).order('created_at',{ascending:false}).limit(50),
  ])
  const orders=(commerce.data??[]) as CommerceOrder[]
  const bookings=(pilot.data??[]) as PilotBooking[]
  return <CommerceFrame launch={Boolean(launch.data?.length)} title="আমার অর্ডার ও বুকিং / My orders & bookings" error={commerce.error?'Commerce orders could not be loaded. Please try again.':undefined}>
-<MetaOrderConversions orderIds={(launch.data??[]).filter(o=>!o.is_test).slice(0,10).map(o=>o.id)}/>
+<MetaOrderConversions orderIds={(launch.data??[]).filter(o=>!o.is_test&&!o.campaign_order).slice(0,10).map(o=>o.id)}/>
 {(launch.data??[]).map(o=><article className="glass-panel mb-4 rounded-3xl border border-white/80 p-5" key={o.id}><Link className="font-bold underline" href={'/launch-orders/'+o.id}>Order #{o.id.slice(0,8).toUpperCase()}</Link><p>{launchOrderState(o).replaceAll('_',' ')} · {o.payment_status} · ৳{o.total_amount}</p></article>)}
   <section aria-labelledby="pilot-orders-heading" className="mb-6">
    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

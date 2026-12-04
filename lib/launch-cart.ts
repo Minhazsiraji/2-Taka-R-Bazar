@@ -1,4 +1,5 @@
 'use client'
+import {trackWebsiteEvent} from '@/lib/website-analytics'
 import {trackMetaBrowser} from '@/components/meta-tracking'
 export type LaunchCartItem={product_id:string;quantity:number;offer_id?:string}
 const key='2tbr-launch-cart-v1'
@@ -11,13 +12,19 @@ export function addLaunchItem(product_id:string,offer_id?:string){addLaunchItems
 export function addLaunchItems(incoming:LaunchCartItem[],options:{replaceExisting?:boolean}={}){
  const rows=readLaunchCart()
  if(new Set([...rows,...incoming].map(i=>i.product_id)).size>20)return false
+ const added=new Map<string,number>()
  for(const line of incoming){
   const index=rows.findIndex(x=>x.product_id===line.product_id),prior=rows[index]
   const quantity=Math.min(100,Math.max(1,line.quantity)+(!options.replaceExisting&&prior?.offer_id===line.offer_id?(prior?.quantity??0):0))
   const item={product_id:line.product_id,quantity,...(line.offer_id?{offer_id:line.offer_id}:{})}
+  const increase=quantity-(prior?.offer_id===line.offer_id?(prior?.quantity??0):0)
+  if(increase>0&&!line.offer_id)added.set(line.product_id,(added.get(line.product_id)??0)+increase)
   if(index>=0)rows[index]=item;else if(rows.length<20)rows.push(item)
  }
  writeLaunchCart(rows)
- try{if(incoming.length&&!incoming.some(i=>i.offer_id))trackMetaBrowser('AddToCart',{content_ids:[...new Set(incoming.map(i=>i.product_id))],content_type:'product',num_items:incoming.reduce((sum,i)=>sum+i.quantity,0)})}catch{/* Tracking never blocks shopping. */}
+ if(added.size){
+  trackWebsiteEvent('AddToCart')
+  try{trackMetaBrowser('AddToCart',{content_ids:[...added.keys()],content_type:'product',num_items:[...added.values()].reduce((sum,n)=>sum+n,0)})}catch{/* Tracking never blocks shopping. */}
+ }
  return true
 }

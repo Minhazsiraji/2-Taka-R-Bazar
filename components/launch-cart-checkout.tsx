@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {trackWebsiteEvent} from '@/lib/website-analytics'
 import {trackMetaBrowser,MetaPrivacyChoices,useMetaChoice} from '@/components/meta-tracking'
 import Link from 'next/link'
 import {readLaunchCart,writeLaunchCart,type LaunchCartItem} from '@/lib/launch-cart'
@@ -58,7 +59,19 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
  const total=lines.reduce((s,l)=>s+(l.product?.approved_unit_price??0)*l.item.quantity,0)
  const hasShared=lines.some(l=>l.product?.offer_kind==='GROUP_DEAL'||l.product?.offer_kind==='COMMUNITY_POOL')
  const pendingOffers=[...new Map(lines.filter(l=>l.item.offer_id&&(l.product?.offer_kind==='GROUP_DEAL'||l.product?.offer_kind==='COMMUNITY_POOL')).map(l=>[l.item.offer_id!,{id:l.item.offer_id!,title:l.product?.offer_title??l.product?.name??'Group commitment'}])).values()]
- useEffect(()=>{if(loaded&&checkout&&!hasShared&&!unavailable&&!sharedStateError&&lines.length&&!checkoutTracked.current){try{if(trackMetaBrowser('InitiateCheckout',{content_ids:lines.map(l=>l.item.product_id),content_type:'product',num_items:lines.reduce((sum,l)=>sum+l.item.quantity,0)}))checkoutTracked.current=true}catch{}}},[loaded,checkout,hasShared,unavailable,sharedStateError,lines.length,metaChoice])
+ const firstPartyCheckoutTracked=useRef(false)
+ const checkoutReady=loaded&&checkout&&!hasShared&&!unavailable&&!sharedStateError&&lines.length>0
+ useEffect(()=>{
+  if(!checkoutReady||firstPartyCheckoutTracked.current)return
+  firstPartyCheckoutTracked.current=true
+  trackWebsiteEvent('InitiateCheckout')
+ },[checkoutReady])
+ useEffect(()=>{
+  if(!checkoutReady||checkoutTracked.current)return
+  try{
+   if(trackMetaBrowser('InitiateCheckout',{content_ids:lines.map(l=>l.item.product_id),content_type:'product',num_items:lines.reduce((sum,l)=>sum+l.item.quantity,0)}))checkoutTracked.current=true
+  }catch{/* Tracking never blocks checkout. */}
+ },[checkoutReady,lines,metaChoice])
  if(loaded&&campaign&&items.some(i=>i.offer_id))return <section role="alert" className="card p-4">Your existing Deal or Pool selections are preserved. <Link href="/cart" className="underline">Review your original cart</Link> before starting a campaign order.</section>;if(!loaded)return <p role="status">Loading / লোড হচ্ছে…</p>
  if(!lines.length&&!lockedQuotes.length)return <section className="glass-panel rounded-3xl border border-white/80 p-5"><p>Your cart is empty. / আপনার কার্ট খালি।</p><Link className="btn-primary mt-4 inline-block" href={campaign?"/shop":"/#mobile-exclusive"}>Continue shopping / কেনাকাটা করুন</Link></section>
  return <>{error&&<p className="error mb-4" role="alert">{error}</p>}{cartNotice&&<p className="error mb-4" role="alert">{cartNotice}</p>}

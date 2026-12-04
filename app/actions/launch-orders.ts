@@ -1,5 +1,6 @@
 'use server'
 import {redirect} from 'next/navigation'
+import {facebookBrowserCookie,facebookClickCookie,marketingConsentCookie} from '@/lib/website-measurement'
 import {cookies,headers} from 'next/headers'
 import {dispatchCampaignEvent,campaignMeasurementConfigured} from '@/lib/campaign-meta-dispatch'
 import {revalidatePath} from 'next/cache'
@@ -31,9 +32,9 @@ export async function submitLaunchOrder(fd:FormData){
  if(campaign&&campaignMeasurementConfigured()&&!user.is_anonymous){
   try{
    const h=await headers(),jar=await cookies(),ip=h.get('cf-connecting-ip'),agent=h.get('user-agent');
-   const match=(name:string)=>{const v=jar.get(name)?.value??'';return /^fb\.1\.\d{10,16}\.[A-Za-z0-9._-]{1,200}$/.test(v)?v:null};
-   if(jar.get('2tbr-marketing-consent-v2')?.value==='allow'&&h.get('host')==='2takarbazar.com'&&ip&&ip.length<=64&&agent&&agent.length<=1024){
-    const reg=await db.rpc('meta_campaign_register',{p_order:data,p_ip:ip,p_agent:agent,p_fbp:match('_fbp'),p_fbc:match('_fbc'),p_key:process.env.META_WEBSITE_DISPATCH_KEY});
+   const match=(name:string,pattern:RegExp)=>{const v=jar.get(name)?.value??'';return pattern.test(v)?v:null};
+   if(jar.get(marketingConsentCookie)?.value==='allow'&&h.get('host')==='2takarbazar.com'&&ip&&ip.length<=64&&agent&&agent.length<=1024){
+    const reg=await db.rpc('meta_campaign_register',{p_order:data,p_ip:ip,p_agent:agent,p_fbp:match('_fbp',facebookBrowserCookie),p_fbc:match('_fbc',facebookClickCookie),p_key:process.env.META_WEBSITE_DISPATCH_KEY});
     if(!reg.error&&reg.data===true)await dispatchCampaignEvent(db,data,'Lead');
    }
   }catch{/* Optional measurement never blocks a genuine order. Failed consent registration means no background send. */}

@@ -24,7 +24,7 @@ export default async function LaunchOrderPage({params,searchParams}:{params:Prom
  const options=(payees??[]) as Payee[];const cash=(v:number)=>'৳'+Number(v).toLocaleString('en-BD')
  const content=<>
  {query.placed==='1'&&<ClearLaunchCart orderId={id}/>}
- {!order.is_test&&<MetaOrderConversions orderIds={[id]}/>}{order.is_test&&<p role="status" className="mb-3 rounded-xl border p-3">Test order — not eligible for confirmation, payment or delivery.</p>}
+ {!order.campaign_order&&!order.is_test&&<MetaOrderConversions orderIds={[id]}/>}{order.is_test&&<p role="status" className="mb-3 rounded-xl border p-3">Test order — not eligible for confirmation, payment or delivery.</p>}
  <section className="glass-panel rounded-3xl border border-white/80 p-5"><h2 className="text-xl font-black">{legacyShared?'Preliminary request #':'Order #'}{id.slice(0,8).toUpperCase()}</h2>
  {legacyShared&&<p role="alert" className="mt-2 font-semibold">This request was created before your community's final tier price and delivery fee were confirmed. It is NOT an approved or payable order. Do not send payment. A separate final quote and your acceptance are required. / এটি চূড়ান্ত অর্ডার নয়। এখন পেমেন্ট করবেন না।</p>}
  <p className="mt-2">{legacyShared?'Awaiting final quote and customer consent / চূড়ান্ত মূল্য ও সম্মতির অপেক্ষায়':state==='test'?'Test order':state==='requested'?'Awaiting manual approval / অনুমোদনের অপেক্ষায়':state==='payment_review'?'Delivered — payment verification pending / পেমেন্ট যাচাইয়ের অপেক্ষায়':state==='cancelled'?'Cancelled / বাতিল':state==='unknown'?'Status unavailable / অবস্থা জানা যায়নি':stages[order.fulfillment_stage]??'Status unavailable'}</p>

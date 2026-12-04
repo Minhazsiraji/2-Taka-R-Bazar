@@ -1,15 +1,15 @@
 import {NextResponse} from 'next/server'
 import {createClient} from '@/lib/supabase/server'
+import {cookieValue,facebookBrowserCookie,facebookClickCookie,marketingConsentCookie,measurementOrigin} from '@/lib/website-measurement'
 export const dynamic='force-dynamic'
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const cookie=(s:string,k:string)=>s.split(';').map(x=>x.trim()).find(x=>x.startsWith(k+'='))?.slice(k.length+1)??''
 const response=(status:number)=>new NextResponse(null,{status,headers:{'Cache-Control':'no-store'}})
 export async function POST(req:Request){
  const dataset=process.env.META_DATASET_ID??'',token=process.env.META_CAPI_ACCESS_TOKEN??''
  if(process.env.META_CAPI_ENABLED!=='true'||!token||!/^\d{5,30}$/.test(dataset)||dataset!==process.env.NEXT_PUBLIC_META_PIXEL_ID)return response(503)
- if(new URL(req.url).hostname!=='2takarbazar.com'||req.headers.get('origin')!=='https://2takarbazar.com'||req.headers.get('sec-fetch-site')!=='same-origin')return response(403)
+ if(!measurementOrigin(req))return response(403)
  const cookies=req.headers.get('cookie')??''
- if(cookie(cookies,'2tbr-marketing-consent-v1')!=='allow')return response(403)
+ if(cookieValue(cookies,marketingConsentCookie)!=='allow')return response(403)
  const ip=req.headers.get('cf-connecting-ip')??'',agent=req.headers.get('user-agent')??''
  if(!ip||ip.length>64||!agent||agent.length>1024)return response(400)
  if(Number(req.headers.get('content-length')??0)>512)return response(413)
@@ -19,8 +19,15 @@ export async function POST(req:Request){
   if(!uuid.test(b.orderId??'')||Object.keys(b).length!==1)return response(400)
   const db=await createClient();const {data:{user},error}=await db.auth.getUser()
   if(error||!user||user.is_anonymous)return response(401)
+  // Campaign orders use checkout-recorded permission and CRM dispatch with original ad context.
+  const order=await db.from('launch_orders').select('id').eq('id',b.orderId).eq('customer_id',user.id).eq('campaign_order',false).eq('is_test',false).maybeSingle()
+  if(order.error)return response(503)
+  if(!order.data)return response(204)
   const user_data:Record<string,string>={client_ip_address:ip,client_user_agent:agent}
-  for(const name of ['_fbp','_fbc']){const v=cookie(cookies,name);if(/^fb\.1\.\d{10,16}\.[A-Za-z0-9._-]{1,200}$/.test(v))user_data[name.slice(1)]=v}
+  for(const [name,pattern] of [['_fbp',facebookBrowserCookie],['_fbc',facebookClickCookie]] as const){
+   const value=cookieValue(cookies,name)
+   if(value&&pattern.test(value))user_data[name.slice(1)]=value
+  }
   let failed=false
   for(const event of ['Lead','Purchase'] as const){
    const {data:c,error:claimError}=await db.rpc('meta_claim_order_event',{p_order:b.orderId,p_event:event})

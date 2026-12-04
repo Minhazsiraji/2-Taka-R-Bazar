@@ -38,6 +38,6 @@ test('service worker ignores API, documents, customer and cross-origin requests'
  return p
 })
 test('Meta product detail path supported by matching browser and server allowlists',()=>{
- for(const p of ['components/meta-tracking.tsx','app/api/meta/events/route.ts'])assert.ok(read(p).includes('shop\\/item'))
+ for(const p of ['components/meta-tracking.tsx','app/api/meta/events/route.ts'])assert.match(read(p),/validEventPath/)
  assert.match(read('components/meta-tracking.tsx'),/!consent\(\)\|\|!safeLocation\(\)/)
 })

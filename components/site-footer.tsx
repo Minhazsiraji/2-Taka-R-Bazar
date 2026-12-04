@@ -1,3 +1,4 @@
+import {MetaPrivacyChoices} from '@/components/meta-tracking'
 import Link from 'next/link'
 import { BrandLogo } from '@/components/brand-logo'
 import { LEGAL_LINKS } from '@/lib/legal'
@@ -31,6 +32,7 @@ export function SiteFooter({ withMobileNavOffset = false, fullWidth = false, lan
         <a href="https://agentsiraji.com" target="_blank" rel="noreferrer" className="hover:text-teal-700">agentsiraji.com</a>
         <span> · Contact: </span>
         <a href="mailto:business@agentsiraji.com" className="hover:text-teal-700">business@agentsiraji.com</a>
+        <MetaPrivacyChoices compact />
       </div>
     </footer>
   )
