@@ -27,13 +27,13 @@ export function CampaignShop({products,unavailable,initialLanguage,hasLanguageCo
   if(buy)window.location.assign('/checkout?campaign=1')
  }
  return <CampaignFrame initialLanguage={initialLanguage} hasLanguageCookie={hasLanguageCookie} searchValue={query} onSearchChange={detail?undefined:setQuery} messengerUrl={messengerUrl}>
-  <section id="campaign-products" className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
+  <section id="campaign-products" className="campaign-shop-container mx-auto px-4">
    <p className="text-sm font-black uppercase tracking-wider text-teal-700">Exclusive Products</p>
    <h1 className="mt-2 text-3xl font-black sm:text-5xl">{detail?detail.name:<>খেজুরের গুড়, রস ও পছন্দের গ্রোসারি</>}</h1>
-   {detail&&<Link href="/shop" className="underline text-sm">All products / সব পণ্য</Link>}<p className="mt-3 max-w-xl text-slate-600">Choose your products and submit an order request. Our team will contact you to confirm delivery charges, any negotiated discounts and the final payable amount before dispatch.</p>
+   {detail&&<Link href="/shop" className="underline text-sm">All products / সব পণ্য</Link>}
 
    {notice&&<p className="mt-4 font-semibold text-teal-800" role="status">{notice} <Link className="underline" href="/cart?campaign=1">View cart</Link></p>}
-   {unavailable?<p className="error mt-6" role="alert">Products could not load. Please refresh.</p>:filtered.length===0?<p className="mt-6">No products available.</p>:<div className="campaign-product-grid mt-6">{filtered.map((p,index)=>{
+   {unavailable?<p className="error mt-6" role="alert">Products could not load. Please refresh.</p>:filtered.length===0?<p className="mt-6">No products available.</p>:<div className="campaign-product-grid mt-4">{filtered.map((p,index)=>{
     const available=Number(p.available_quantity??0)>0
     return <article key={p.product_id} className="campaign-product-card flex flex-col rounded-3xl border border-slate-200 p-4">
      {p.image_url&&<img className="aspect-square w-full rounded-2xl object-contain" {...campaignImage(p.image_url)} alt={p.name+" — "+p.package_size} width={320} height={320} loading={index<2?"eager":"lazy"} fetchPriority={index===0?"high":"auto"} decoding="async"/>}
@@ -43,7 +43,7 @@ export function CampaignShop({products,unavailable,initialLanguage,hasLanguageCo
     </article>
    })}</div>}
   </section>
-  <CampaignShopFaq/><footer className="mx-auto max-w-6xl border-t border-slate-200 px-4 py-5 text-sm"><Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Terms</Link> · <Link href="/return-policy" className="underline">Return policy</Link> · <Link href="/refund-policy" className="underline">Refund policy</Link></footer>
+  <CampaignShopFaq/><footer className="campaign-shop-footer"><nav aria-label="Shop policies" className="campaign-policy-links"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/return-policy">Return policy</Link><Link href="/refund-policy">Refund policy</Link></nav></footer>
   {added&&<aside className="campaign-added" role="status"><strong>{added} added to your cart.</strong><div className="campaign-added-actions"><a className="btn-primary" href="/cart?campaign=1">View cart</a><button type="button" className="btn-secondary" onClick={()=>setAdded('')}>Continue shopping</button></div></aside>}
  </CampaignFrame>
 }

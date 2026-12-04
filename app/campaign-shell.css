@@ -61,3 +61,33 @@ body.site-glass-root > .campaign-chat-links > a {pointer-events:auto!important; 
  .campaign-shell .campaign-cart-panel > p {font-size:17px!important;}
  .campaign-shell {padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))!important;}
 }
+
+/* Shop-only responsive merchandising: compact first screen and clear policy links. */
+.campaign-shell #campaign-products.campaign-shop-container {
+ width:100%!important;max-width:1320px!important;margin-inline:auto!important;padding:24px 24px 28px!important;
+}
+.campaign-shell #campaign-products .campaign-product-grid {gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));}
+.campaign-shell .campaign-shop-footer {
+ max-width:1320px!important;width:100%;margin:0 auto!important;padding:8px 24px 18px!important;
+}
+.campaign-shell .campaign-policy-links {
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:700px;margin-inline:auto;
+ border-top:1px solid var(--public-line,#fff);padding-top:10px;
+}
+.campaign-shell .campaign-policy-links a {
+ display:flex!important;align-items:center;justify-content:center;text-align:center;min-height:44px;
+ padding:8px 6px;border:1px solid var(--public-rim,#fff);border-radius:12px;
+ color:var(--public-muted,#475569)!important;background:var(--public-glass,transparent);
+ font-size:13px;font-weight:600;line-height:1.25;text-decoration:none!important;overflow-wrap:anywhere;
+}
+.campaign-shell .campaign-policy-links a:focus-visible {outline:2px solid var(--public-accent,#007f83);outline-offset:2px;}
+@media(min-width:768px) and (max-width:1023px){
+ .campaign-shell #campaign-products .campaign-product-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media(max-width:767px){
+ .campaign-shell #campaign-products.campaign-shop-container {padding:18px 14px 18px!important;}
+ .campaign-shell #campaign-products .campaign-product-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px!important;}
+ .campaign-shell #campaign-products h1 {font-size:clamp(22px,6.3vw,28px)!important;line-height:1.2!important;margin-top:6px!important;}
+ .campaign-shell .campaign-shop-footer {padding:4px 14px 12px!important;}
+ .campaign-shell .campaign-policy-links {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:8px;}
+}
