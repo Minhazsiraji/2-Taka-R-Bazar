@@ -45,7 +45,7 @@ export function CampaignShop({products,unavailable,initialLanguage,hasLanguageCo
     </article>
    })}</div>}
   </section>
-  <CampaignShopFaq/><details className="mx-auto max-w-3xl px-4 py-2 text-sm"><summary className="cursor-pointer underline">Advertising preferences / বিজ্ঞাপন পছন্দ</summary><MetaPrivacyChoices/></details><footer className="campaign-shop-footer"><nav aria-label="Shop policies" className="campaign-policy-links"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/return-policy">Return policy</Link><Link href="/refund-policy">Refund policy</Link></nav></footer>
+  <CampaignShopFaq/><footer className="campaign-shop-footer"><nav aria-label="Shop policies" className="campaign-policy-links"><Link href="/privacy">Privacy &amp; advertising preferences</Link><Link href="/terms">Terms</Link><Link href="/return-policy">Return policy</Link><Link href="/refund-policy">Refund policy</Link></nav></footer>
   {added&&<aside className="campaign-added" role="status"><strong>{added} added to your cart.</strong><div className="campaign-added-actions"><a className="btn-primary" href="/cart?campaign=1">View cart</a><button type="button" className="btn-secondary" onClick={()=>setAdded('')}>Continue shopping</button></div></aside>}
  </CampaignFrame>
 }
