@@ -38,9 +38,10 @@ begin
 end $$;
 
 create function public.website_funnel_count(p_event text, p_id uuid, p_key text) returns boolean
-language sql security invoker set search_path = '' as $$
-  select private.website_funnel_count(p_event, p_id, p_key)
-$$;
+language sql security invoker set search_path = ''
+begin atomic
+  select private.website_funnel_count(p_event, p_id, p_key);
+end;
 
 create function private.website_funnel_report() returns table (
   day date, page_views bigint, product_views bigint, cart_additions bigint,
@@ -105,9 +106,10 @@ create function public.website_funnel_report() returns table (
   day date, page_views bigint, product_views bigint, cart_additions bigint,
   checkout_starts bigint, order_requests bigint, purchases bigint, purchase_bdt numeric
 )
-language sql stable security invoker set search_path = '' as $$
-  select * from private.website_funnel_report()
-$$;
+language sql stable security invoker set search_path = ''
+begin atomic
+  select * from private.website_funnel_report();
+end;
 
 revoke all on function private.website_funnel_count(text,uuid,text), public.website_funnel_count(text,uuid,text),
   private.website_funnel_report(), public.website_funnel_report() from public, anon, authenticated;
