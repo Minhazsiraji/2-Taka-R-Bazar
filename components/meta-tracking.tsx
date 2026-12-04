@@ -86,6 +86,12 @@ export function MetaPrivacyChoices({compact=false}:{compact?:boolean}={}){
   window.dispatchEvent(new Event(changeEvent))
  }
  if(!ready||!/^\d{5,30}$/.test(id)||(compact&&choice!==null))return null
+ if(compact)return <section aria-label="Advertising measurement preferences" className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-xs">
+  <span>Optional Meta ad measurement for shopping and completed orders. <a href="/privacy" className="underline">Privacy &amp; details</a></span>
+  <button type="button" className="underline font-semibold" onClick={()=>choose('allow')}>Allow / অনুমতি দিন</button>
+  <button type="button" className="underline" onClick={()=>choose('deny')}>Decline / না</button>
+  {error&&<span role="alert">Preference not saved. <a href="/privacy" className="underline">Privacy settings</a></span>}
+ </section>
  return <section aria-label="Advertising measurement preferences" className="mt-4 rounded-xl border border-slate-200 p-4">
   <p className="text-sm">One optional choice: share public shopping activity, browser/IP and advertising identifiers, product IDs and your order's verified total with Meta for advertising measurement, including completed purchases for up to 30 days after checkout. Shopping works either way. / একবার অনুমতি দিন: কেনাকাটা ও সম্পন্ন অর্ডারের ঐচ্ছিক বিজ্ঞাপন পরিমাপ। অনুমতি ছাড়াও কেনাকাটা করা যাবে। <a href="/privacy" className="underline">Privacy / গোপনীয়তা</a></p>
   <p className="font-bold" role="status">{choice==='allow'?'Optional advertising measurement is on.':'Optional advertising measurement is off.'}</p>
