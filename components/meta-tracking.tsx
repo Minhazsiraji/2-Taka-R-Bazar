@@ -53,8 +53,9 @@ export function MetaTracking(){
   if(!/^\d{5,30}$/.test(id)||choice!=='allow'||!consent()||!safeLocation()){last.current='';if(w.__tbrPixelInitialized)w.fbq?.('consent','revoke');return}
   if(w.__tbrPixelInitialized)w.fbq?.('consent','grant')
   if(last.current===pathname)return
+  const eventID=trackMetaBrowser('PageView')
+  if(!eventID)return
   last.current=pathname
-  trackMetaBrowser('PageView')
   if(/^\/(products|vendor-products|preview-live\/product|shop\/item)\/[0-9a-f-]{36}$/i.test(pathname))trackMetaBrowser('ViewContent',{content_ids:[pathname.split('/').at(-1)],content_type:'product'})
  },[choice,pathname])
  // Tracking has no floating banner or persistent overlay on shopping pages.
@@ -67,7 +68,7 @@ export function MetaPrivacyChoices(){
   setError(false)
   try{
    // Revocation immediately stops future events, even if browser storage is unavailable.
-   if(v==='deny'){(window as W).fbq?.('consent','revoke');document.cookie=key+'=; Path=/; Max-Age=0; SameSite=Lax; Secure'}
+   if(v==='deny'){(window as W).fbq?.('consent','revoke');document.cookie=key+'=; Path=/; Max-Age=0; SameSite=Lax; Secure';for(const name of ['_fbp','_fbc'])document.cookie=name+'=; Path=/; Max-Age=0; SameSite=Lax; Secure'}
    localStorage.setItem(key,v)
    document.cookie=key+'='+v+'; Path=/; Max-Age=15552000; SameSite=Lax; Secure'
    if(v==='allow'&&!consent())setError(true)
