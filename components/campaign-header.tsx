@@ -50,7 +50,7 @@ export function CampaignHeader({actionHref='/login',actionLabel='Sign in',storef
  if(storefront)return <header className="public-glass-header market-flat-header" lang={language} aria-label="2-TAKA-R-BAZAR public shop header">
   <div className="market-header-inner">
    <Link href={campaign?"/shop":"/"} className="market-brand-lockup" aria-label="2-TAKA-R-BAZAR home">
-    <BrandLogo size={46}/>
+    <BrandLogo size={46} optimized={campaign}/>
     <span className="market-brand-copy">
      <strong>2-TAKA-R-BAZAR</strong>
      <small>{SITE_TAGLINE_EN}</small>
@@ -106,7 +106,7 @@ export function CampaignHeader({actionHref='/login',actionLabel='Sign in',storef
  </header>
  return <header className="public-glass-header public-compact-header flex items-center justify-between gap-3">
   <Link href="/" className="public-header-brand flex min-w-0 shrink items-center gap-2.5" aria-label="2-TAKA-R-BAZAR home">
-   <BrandLogo size={46}/>
+   <BrandLogo size={46} optimized={campaign}/>
    <div className="public-header-brand-copy hidden min-w-0 sm:block">
     <div className="truncate text-sm font-black tracking-tight">2-TAKA-R-BAZAR</div>
     <div className="truncate text-[10px] font-semibold tracking-wide text-slate-500">{SITE_TAGLINE_EN}</div>

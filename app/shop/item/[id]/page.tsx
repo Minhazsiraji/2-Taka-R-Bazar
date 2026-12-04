@@ -13,7 +13,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
  const {id}=await params,p=await load(id)
  if(!p)return {title:'Product unavailable',robots:{index:false,follow:false}}
  const title=p.name+' | '+SITE_NAME,description=productDescription(p),url=productUrl(id)
- return {title:{absolute:title},description,alternates:{canonical:url},openGraph:{title,description,url,type:'website',images:p.image_url?[{url:p.image_url,alt:p.name}]:undefined},twitter:{card:'summary',title,description,images:p.image_url?[p.image_url]:undefined}}
+ return {title:{absolute:title},description,alternates:{canonical:url},icons:{icon:[{url:"/campaign-media/brand-favicon-v1.png",type:"image/png",sizes:"64x64"}],apple:"/brand-mark-transparent.png"},openGraph:{title,description,url,type:'website',images:p.image_url?[{url:p.image_url,alt:p.name}]:undefined},twitter:{card:'summary',title,description,images:p.image_url?[p.image_url]:undefined}}
 }
 export default async function Page({params}:Props){
  const {id}=await params,p=await load(id)

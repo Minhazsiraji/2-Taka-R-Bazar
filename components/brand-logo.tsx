@@ -1,11 +1,11 @@
 import Image from 'next/image'
 import { SITE_NAME, SITE_TAGLINE_EN } from '@/lib/site'
 
-export function BrandLogo({ size = 56, alt = `${SITE_NAME} - ${SITE_TAGLINE_EN}` }: { size?: number; alt?: string }) {
+export function BrandLogo({ size = 56, optimized = false, alt = `${SITE_NAME} - ${SITE_TAGLINE_EN}` }: { size?: number; optimized?:boolean; alt?: string }) {
   return (
     <Image
       className="brand-logo"
-      src="/brand-mark-teal.svg"
+      src={optimized?"/campaign-media/brand-mark-v1.png":"/brand-mark-teal.svg"} unoptimized={optimized}
       alt={alt}
       width={size}
       height={size}
