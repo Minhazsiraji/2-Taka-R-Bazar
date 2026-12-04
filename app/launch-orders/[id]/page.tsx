@@ -13,9 +13,9 @@ type Payee={id:string;method:string;account_name:string;account_number:string;ba
 export default async function LaunchOrderPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{placed?:string;error?:string}>}){
  const [{id},query]=await Promise.all([params,searchParams]);if(!/^[0-9a-f-]{36}$/i.test(id))notFound()
  const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect('/login?next='+encodeURIComponent('/launch-orders/'+id))
- const {data:order}=await db.from('launch_orders').select('id,status,subtotal,discount_amount,campaign_order,is_test,delivery_fee,total_amount,payment_status,payment_method,fulfillment_stage,fulfillment,payment_reference,staff_note,address,contact_name').eq('id',id).eq('customer_id',user.id).maybeSingle()
+ const {data:order}=await db.from('launch_orders').select('id,status,subtotal,discount_amount,campaign_order,is_test,delivery_fee,total_amount,payment_status,payment_method,fulfillment_stage,fulfillment,staff_note,address,contact_name').eq('id',id).eq('customer_id',user.id).maybeSingle()
  if(!order)notFound()
- const [{data:items},{data:payees},{data:legacyFlag}]=await Promise.all([db.from('launch_order_items').select('product_name,package_size,quantity,unit_price').eq('order_id',id),db.rpc('launch_payment_options',{p_order:id}),db.rpc('launch_order_has_unsettled_shared_item',{p_order:id})])
+ const [{data:items},{data:payees},{data:legacyFlag}]=await Promise.all([db.from('launch_order_items').select('product_name,package_size,quantity,unit_price').eq('order_id',id),db.rpc('launch_payment_options',{p_order:id}),user.is_anonymous?Promise.resolve({data:false}):db.rpc('launch_order_has_unsettled_shared_item',{p_order:id})])
  const legacyShared=legacyFlag===true
  const state=launchOrderState(order)
  const progress=['requested','awaiting_packing','packing','packed','dispatched','completed']
@@ -38,7 +38,7 @@ export default async function LaunchOrderPage({params,searchParams}:{params:Prom
  <p className="mt-3 text-sm">{order.payment_status==='submitted'?'Reference submitted. Staff will verify the transfer. / পেমেন্ট যাচাইয়ের অপেক্ষায়।':'Payment is verified manually after transfer. / টাকা পাঠানোর পর ম্যানুয়ালি যাচাই হবে।'}</p></section>}
  {order.payment_status==='submitted'&&<p className="mt-5" role="status">Reference submitted. Awaiting staff verification. / পেমেন্ট যাচাইয়ের অপেক্ষায়।</p>}
  {order.payment_status==='verified'&&<p className="mt-5" role="status">Payment verified / পেমেন্ট যাচাই হয়েছে।</p>}
- {!order.is_test&&<p className="mt-4 text-sm">Order updates are saved in your account. <Link href="/notifications" className="font-semibold underline">View notifications or enable optional device alerts / নোটিফিকেশন দেখুন</Link>.</p>}
+ {!order.is_test&&!user.is_anonymous&&<p className="mt-4 text-sm">Order updates are saved in your account. <Link href="/notifications" className="font-semibold underline">View notifications or enable optional device alerts / নোটিফিকেশন দেখুন</Link>.</p>}
  <Link href={order.campaign_order?"/account/orders?campaign=1":"/account/orders"} className="btn-secondary mt-5 inline-block">My orders / আমার অর্ডার</Link>
  </>;return order.campaign_order?<CampaignFrame {...await getCustomerLanguage()} messengerUrl={process.env.CAMPAIGN_MESSENGER_URL}><section className="mx-auto max-w-3xl px-4 py-6"><h1 className="mb-4 text-2xl font-black">Your order / আপনার অর্ডার</h1>{query.error&&<p role="alert">{query.error}</p>}{content}<a href="/shop" className="btn-primary mt-5 inline-block">Continue shopping</a></section></CampaignFrame>:<CommerceFrame launch title="Your order / আপনার অর্ডার" error={query.error}>{content}</CommerceFrame>
 }

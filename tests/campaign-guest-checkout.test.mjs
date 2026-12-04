@@ -17,5 +17,7 @@ test('guest entry is campaign-only and disabled until server configuration is en
  assert.ok(action.includes('CAMPAIGN_GUEST_CHECKOUT_ENABLED'))
  assert.ok(action.includes('signInAnonymously()'))
  assert.ok(action.includes('user.is_anonymous&&!campaign'))
+ assert.ok(action.includes("db.rpc('campaign_guest_submit_order',{...args,p_key:guestCheckoutKey})"))
+ assert.ok(action.includes('campaign&&campaignMeasurementConfigured()'))
  assert.ok(page.includes(".eq('customer_id',user.id).eq('campaign_order',true)"))
 })
