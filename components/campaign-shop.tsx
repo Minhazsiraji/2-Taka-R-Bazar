@@ -36,14 +36,14 @@ export function CampaignShop({products,unavailable,initialLanguage,hasLanguageCo
    {unavailable?<p className="error mt-6" role="alert">Products could not load. Please refresh.</p>:filtered.length===0?<p className="mt-6">No products available.</p>:<div className="campaign-product-grid mt-4">{filtered.map((p,index)=>{
     const available=Number(p.available_quantity??0)>0
     return <article key={p.product_id} className="campaign-product-card flex flex-col rounded-3xl border border-slate-200 p-4">
-     {p.image_url&&<img className="aspect-square w-full rounded-2xl object-contain" {...campaignImage(p.image_url)} alt={p.name+" — "+p.package_size} width={320} height={320} loading={index<2?"eager":"lazy"} fetchPriority={index===0?"high":"auto"} decoding="async"/>}
+     {p.image_url&&<img className="aspect-square w-full rounded-2xl object-contain" {...campaignImage(p.image_url)} alt={p.name+" — "+p.package_size} width={320} height={320} loading={index<2?"eager":"lazy"} fetchPriority={index<2?"high":"low"} decoding="async"/>}
      <h2 className="mt-3 text-lg font-black">{detail?p.name:<Link prefetch={false} href={"/shop/item/"+p.product_id}>{p.name}</Link>}</h2><p className="text-sm text-slate-600">{p.package_size}</p>
      <p className="mt-3 text-xl font-black text-teal-800">{money(p.approved_unit_price)} {Number(p.old_price)>Number(p.approved_unit_price)&&<del className="ml-2 text-sm font-normal text-slate-500">{money(Number(p.old_price))}</del>}</p>
      <div className="campaign-product-actions mt-4 grid grid-cols-2 gap-2"><button className="btn-secondary" disabled={!available} onClick={()=>add(p,false)}>Add to cart</button><button className="btn-primary" disabled={!available} onClick={()=>add(p,true)}>{available?'Buy now':'Sold out'}</button></div>
     </article>
    })}</div>}
   </section>
-  <CampaignShopFaq/><footer className="campaign-shop-footer"><nav aria-label="Shop policies" className="campaign-policy-links"><Link href="/privacy">Privacy &amp; advertising preferences</Link><Link href="/terms">Terms</Link><Link href="/return-policy">Return policy</Link><Link href="/refund-policy">Refund policy</Link></nav></footer>
+  <CampaignShopFaq/><footer className="campaign-shop-footer"><nav aria-label="Shop policies" className="campaign-policy-links"><Link prefetch={false} href="/privacy">Privacy &amp; advertising preferences</Link><Link prefetch={false} href="/terms">Terms</Link><Link prefetch={false} href="/return-policy">Return policy</Link><Link prefetch={false} href="/refund-policy">Refund policy</Link></nav></footer>
   {added&&<aside className="campaign-added" role="status"><strong>{added} added to your cart.</strong><div className="campaign-added-actions"><a className="btn-primary" href="/cart?campaign=1">View cart</a><button type="button" className="btn-secondary" onClick={()=>setAdded('')}>Continue shopping</button></div></aside>}
  </CampaignFrame>
 }
