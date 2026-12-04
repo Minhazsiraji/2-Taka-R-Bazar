@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
-import {trackMetaBrowser} from '@/components/meta-tracking'
+import {trackMetaBrowser,MetaPrivacyChoices,useMetaChoice} from '@/components/meta-tracking'
 import Link from 'next/link'
 import {readLaunchCart,writeLaunchCart,type LaunchCartItem} from '@/lib/launch-cart'
 import {setSimpleSaleCommitmentQuantity} from '@/app/actions/simple-offer-joins'
@@ -16,6 +16,7 @@ type OpenSharedSelection=SharedSelection&{quantity:number}
 function Submit(){const {pending}=useFormStatus();return <button disabled={pending} type="submit" className="btn-primary w-full">{pending?'Submitting / পাঠানো হচ্ছে…':'Place order / অর্ডার দিন'}</button>}
 export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authenticated=false,error,pickupPoints=[],deliveryPreferences=[],lockedQuotes=[],openCommitments=[],resolvedSharedItems=[],sharedStateError=false}:{catalog:PublicVendorBookingProduct[];campaign?:boolean;checkout?:boolean;authenticated?:boolean;error?:string;pickupPoints?:{id:string;name:string;address:string}[];deliveryPreferences?:{offer_id:string;fulfillment:'pickup'|'home_delivery';pickup_point_id:string|null;home_address:string|null}[];lockedQuotes?:LockedSharedQuote[];openCommitments?:OpenSharedSelection[];resolvedSharedItems?:SharedSelection[];sharedStateError?:boolean}){
  const checkoutTracked=useRef(false)
+ const {choice:metaChoice}=useMetaChoice()
  const [items,setItems]=useState<LaunchCartItem[]>([]),[loaded,setLoaded]=useState(false),[request,setRequest]=useState(''),[cartNotice,setCartNotice]=useState(''),[fulfillment,setFulfillment]=useState<'pickup'|'home_delivery'>(campaign?'home_delivery':pickupPoints.length?'pickup':'home_delivery')
  useEffect(()=>{setItems(readLaunchCart());setRequest(crypto.randomUUID());setLoaded(true)},[])
  const money=(v:number)=>'৳'+v.toLocaleString('en-BD',{maximumFractionDigits:2})
@@ -57,10 +58,10 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
  const total=lines.reduce((s,l)=>s+(l.product?.approved_unit_price??0)*l.item.quantity,0)
  const hasShared=lines.some(l=>l.product?.offer_kind==='GROUP_DEAL'||l.product?.offer_kind==='COMMUNITY_POOL')
  const pendingOffers=[...new Map(lines.filter(l=>l.item.offer_id&&(l.product?.offer_kind==='GROUP_DEAL'||l.product?.offer_kind==='COMMUNITY_POOL')).map(l=>[l.item.offer_id!,{id:l.item.offer_id!,title:l.product?.offer_title??l.product?.name??'Group commitment'}])).values()]
- useEffect(()=>{if(loaded&&checkout&&!hasShared&&!unavailable&&!sharedStateError&&lines.length&&!checkoutTracked.current){try{if(trackMetaBrowser('InitiateCheckout',{content_ids:lines.map(l=>l.item.product_id),content_type:'product',num_items:lines.reduce((sum,l)=>sum+l.item.quantity,0)}))checkoutTracked.current=true}catch{}}},[loaded,checkout,hasShared,unavailable,sharedStateError,lines.length])
+ useEffect(()=>{if(loaded&&checkout&&!hasShared&&!unavailable&&!sharedStateError&&lines.length&&!checkoutTracked.current){try{if(trackMetaBrowser('InitiateCheckout',{content_ids:lines.map(l=>l.item.product_id),content_type:'product',num_items:lines.reduce((sum,l)=>sum+l.item.quantity,0)}))checkoutTracked.current=true}catch{}}},[loaded,checkout,hasShared,unavailable,sharedStateError,lines.length,metaChoice])
  if(loaded&&campaign&&items.some(i=>i.offer_id))return <section role="alert" className="card p-4">Your existing Deal or Pool selections are preserved. <Link href="/cart" className="underline">Review your original cart</Link> before starting a campaign order.</section>;if(!loaded)return <p role="status">Loading / লোড হচ্ছে…</p>
  if(!lines.length&&!lockedQuotes.length)return <section className="glass-panel rounded-3xl border border-white/80 p-5"><p>Your cart is empty. / আপনার কার্ট খালি।</p><Link className="btn-primary mt-4 inline-block" href={campaign?"/shop":"/#mobile-exclusive"}>Continue shopping / কেনাকাটা করুন</Link></section>
- return <>{error&&<p className="error mb-4" role="alert">{error}</p>}{cartNotice&&<p className="error mb-4" role="alert">{cartNotice}</p>}
+ return <>{campaign&&checkout&&<MetaPrivacyChoices compact/>}{error&&<p className="error mb-4" role="alert">{error}</p>}{cartNotice&&<p className="error mb-4" role="alert">{cartNotice}</p>}
  {sharedStateError&&<p role="alert" className="error mb-4">Unable to verify shared commitment status. Do not pay or edit a Group Deal until you refresh.</p>}
  {lockedQuotes.map(q=><section data-testid="locked-community-quote" key={q.quote_id} className="glass-panel mb-4 rounded-3xl border border-white/80 p-5">
   <h2 className="text-xl font-black">Community Deal / Pool closed — price locked / চূড়ান্ত দাম</h2>
@@ -112,7 +113,7 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
  <p className="text-sm">{campaign?"Delivery charge and any discount will be agreed with you before confirmation. No delivery fee is added now.":"Delivery charges are confirmed by staff before payment. Pickup point must match your account community."}</p>
  <p className="text-sm">{campaign?"Submit an order request. We will contact you to agree the final cash-on-delivery amount before confirming. No payment now.":"We will approve your order and confirm any delivery charge. Your existing bKash/bank payment instructions will appear after approval. / অর্ডার ও ডেলিভারি চার্জ অনুমোদনের পর বিকাশ/ব্যাংকের তথ্য দেখাবে।"}</p>
  <label className="flex gap-2"><input type="checkbox" name="terms" required/><span>I accept the <Link className="underline" href="/terms">Terms</Link>, <Link className="underline" href="/return-policy">Return Policy</Link> and <Link className="underline" href="/refund-policy">Refund Policy</Link>. / আমি শর্তাবলিতে সম্মত।</span></label>
- {campaign&&process.env.NEXT_PUBLIC_META_CAMPAIGN_AUTOMATION_ENABLED==='true'&&<label className="flex gap-2 text-xs"><input type="checkbox" name="meta_order_measurement"/><span>Optional: Allow Meta advertising measurement of this order and its completed purchase for up to 30 days, even after leaving the website. This does not affect ordering. / ঐচ্ছিক: এই অর্ডারের বিজ্ঞাপন পরিমাপে অনুমতি দিন। <Link href="/privacy" className="underline">Privacy and withdrawal / গোপনীয়তা ও প্রত্যাহার</Link></span></label>}
+ {campaign&&process.env.NEXT_PUBLIC_META_CAMPAIGN_AUTOMATION_ENABLED==='true'&&<label className="flex gap-2 text-xs"><input type="checkbox" name="meta_order_measurement"/><span>Optional: Share this order request and completed purchase (product identifiers, final total, browser/IP and advertising cookie identifiers) with Meta for ad measurement for up to 30 days, even after leaving the website. This does not affect ordering. / ঐচ্ছিক: এই অর্ডারের বিজ্ঞাপন পরিমাপে অনুমতি দিন। <Link href="/privacy" className="underline">Privacy and withdrawal / গোপনীয়তা ও প্রত্যাহার</Link></span></label>}
  {!unavailable&&<Submit/>}</form>)}
  </>
 }
