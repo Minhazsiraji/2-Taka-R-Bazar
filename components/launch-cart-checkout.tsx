@@ -61,7 +61,7 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
  useEffect(()=>{if(loaded&&checkout&&!hasShared&&!unavailable&&!sharedStateError&&lines.length&&!checkoutTracked.current){try{if(trackMetaBrowser('InitiateCheckout',{content_ids:lines.map(l=>l.item.product_id),content_type:'product',num_items:lines.reduce((sum,l)=>sum+l.item.quantity,0)}))checkoutTracked.current=true}catch{}}},[loaded,checkout,hasShared,unavailable,sharedStateError,lines.length,metaChoice])
  if(loaded&&campaign&&items.some(i=>i.offer_id))return <section role="alert" className="card p-4">Your existing Deal or Pool selections are preserved. <Link href="/cart" className="underline">Review your original cart</Link> before starting a campaign order.</section>;if(!loaded)return <p role="status">Loading / লোড হচ্ছে…</p>
  if(!lines.length&&!lockedQuotes.length)return <section className="glass-panel rounded-3xl border border-white/80 p-5"><p>Your cart is empty. / আপনার কার্ট খালি।</p><Link className="btn-primary mt-4 inline-block" href={campaign?"/shop":"/#mobile-exclusive"}>Continue shopping / কেনাকাটা করুন</Link></section>
- return <>{campaign&&checkout&&<MetaPrivacyChoices compact/>}{error&&<p className="error mb-4" role="alert">{error}</p>}{cartNotice&&<p className="error mb-4" role="alert">{cartNotice}</p>}
+ return <>{error&&<p className="error mb-4" role="alert">{error}</p>}{cartNotice&&<p className="error mb-4" role="alert">{cartNotice}</p>}
  {sharedStateError&&<p role="alert" className="error mb-4">Unable to verify shared commitment status. Do not pay or edit a Group Deal until you refresh.</p>}
  {lockedQuotes.map(q=><section data-testid="locked-community-quote" key={q.quote_id} className="glass-panel mb-4 rounded-3xl border border-white/80 p-5">
   <h2 className="text-xl font-black">Community Deal / Pool closed — price locked / চূড়ান্ত দাম</h2>
@@ -113,7 +113,7 @@ export function LaunchCartCheckout({catalog,campaign=false,checkout=false,authen
  <p className="text-sm">{campaign?"Delivery charge and any discount will be agreed with you before confirmation. No delivery fee is added now.":"Delivery charges are confirmed by staff before payment. Pickup point must match your account community."}</p>
  <p className="text-sm">{campaign?"Submit an order request. We will contact you to agree the final cash-on-delivery amount before confirming. No payment now.":"We will approve your order and confirm any delivery charge. Your existing bKash/bank payment instructions will appear after approval. / অর্ডার ও ডেলিভারি চার্জ অনুমোদনের পর বিকাশ/ব্যাংকের তথ্য দেখাবে।"}</p>
  <label className="flex gap-2"><input type="checkbox" name="terms" required/><span>I accept the <Link className="underline" href="/terms">Terms</Link>, <Link className="underline" href="/return-policy">Return Policy</Link> and <Link className="underline" href="/refund-policy">Refund Policy</Link>. / আমি শর্তাবলিতে সম্মত।</span></label>
- {campaign&&<p className="text-xs">Advertising measurement: {metaChoice==='allow'?'Allowed — includes verified completed orders':'Off'}. <Link href="/privacy" className="underline">Change privacy choice</Link>.</p>}
- {!unavailable&&<Submit/>}</form>)}
+ 
+ {!unavailable&&<Submit/>}{campaign&&<MetaPrivacyChoices compact/>}</form>)}
  </>
 }
