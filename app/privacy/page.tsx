@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { PolicyPage } from '@/components/policy-page'
 import { MetaPrivacyChoices } from '@/components/meta-tracking'
+import {revokeCampaignMeasurement} from '@/app/actions/launch-orders'
 import { SITE_URL } from '@/lib/site'
 
 export const metadata: Metadata = {
@@ -60,12 +61,14 @@ const sections = [
   },
 ]
 
-export default function PrivacyPage(){
+export default async function PrivacyPage({searchParams}:{searchParams:Promise<{order_measurement?:string}>}){
+  const query=await searchParams;
+  const measurement=process.env.NEXT_PUBLIC_META_CAMPAIGN_AUTOMATION_ENABLED==='true'?{titleEn:'Optional order measurement withdrawal',titleBn:'অর্ডারের ঐচ্ছিক বিজ্ঞাপন পরিমাপ প্রত্যাহার',bodyEn:<><p>If you explicitly opt in at campaign checkout, we keep the advertising matching context described above for up to 30 days to measure the order request and completed paid purchase even when you are offline. You can withdraw this separate permission for all pending campaign order events here after signing in. This never changes your order or payment. Events already transmitted cannot be recalled.</p><form action={revokeCampaignMeasurement}><button type="submit" className="btn-secondary">Withdraw optional order measurement / অনুমতি প্রত্যাহার করুন</button></form>{query.order_measurement&&<p role="status">{query.order_measurement==='revoked'?'Order measurement permission withdrawn.':'Withdrawal not confirmed. Please retry.'}</p>}</>,bodyBn:<p>চেকআউটে আলাদা অনুমতি দিলে সর্বোচ্চ ৩০ দিন পর্যন্ত অর্ডারের বিজ্ঞাপন পরিমাপ হতে পারে। ভবিষ্যতের ইভেন্ট বন্ধ করতে উপরের বাটনে অনুমতি প্রত্যাহার করুন। অর্ডার ও পেমেন্ট পরিবর্তন হবে না।</p>}:null;
   return <PolicyPage
     titleEn="Privacy Policy"
     titleBn="গোপনীয়তা নীতি"
     summaryEn="This policy explains what information the platform may process, why it is used, and how community, account and fulfilment information is handled."
     summaryBn="এই নীতিতে platform কোন তথ্য প্রক্রিয়া করতে পারে, কেন ব্যবহার করা হয় এবং community, account ও fulfilment information কীভাবে পরিচালিত হয় তা ব্যাখ্যা করা হয়েছে।"
-    sections={sections}
+    sections={measurement?[...sections,measurement]:sections}
   />
 }
