@@ -67,6 +67,7 @@ export default async function CRMOverview() {
       <p className="muted mt-2">Read-only operational records from the current sales workflow. No imported historical orders or invented channel attribution.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href="/inbox" className="btn-secondary">Unified inbox</Link>
+<Link href="/website-funnel" className="btn-secondary">Website funnel</Link>
 <Link href="/meta-conversions" className="btn-secondary">Meta conversion tracking</Link>
         <Link href="/leads" className="btn-primary">Lead management</Link>
         <Link href="/orders" className="btn-primary">Social orders</Link><Link href="/website-orders" className="btn-secondary">Website order management</Link>
