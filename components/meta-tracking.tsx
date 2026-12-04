@@ -86,8 +86,8 @@ export function MetaPrivacyChoices({compact=false}:{compact?:boolean}={}){
   window.dispatchEvent(new Event(changeEvent))
  }
  if(!ready||!/^\d{5,30}$/.test(id)||(compact&&choice!==null))return null
- if(compact)return <section aria-label="Advertising measurement preferences" className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-xs">
-  <span>Optional Meta ad measurement for shopping and completed orders. <a href="/privacy" className="underline">Privacy &amp; details</a></span>
+ if(compact)return <section aria-label="Advertising measurement preferences" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 py-2 text-xs leading-relaxed">
+  <span>Optional Meta ad measurement. <a href="/privacy" className="underline">Privacy &amp; settings</a></span>
   <button type="button" className="underline font-semibold" onClick={()=>choose('allow')}>Allow / অনুমতি দিন</button>
   <button type="button" className="underline" onClick={()=>choose('deny')}>Decline / না</button>
   {error&&<span role="alert">Preference not saved. <a href="/privacy" className="underline">Privacy settings</a></span>}
