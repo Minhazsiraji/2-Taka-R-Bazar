@@ -31,7 +31,6 @@ export function CampaignShop({products,unavailable,initialLanguage,hasLanguageCo
   <section id="campaign-products" className="campaign-shop-container mx-auto px-4">
    <p className="text-sm font-black uppercase tracking-wider text-teal-700">Exclusive Products</p>
    <h1 className="mt-2 text-3xl font-black sm:text-5xl">{detail?detail.name:<>খেজুরের গুড়, রস ও পছন্দের গ্রোসারি</>}</h1>
-   <MetaPrivacyChoices compact/>
    {detail&&<Link href="/shop" className="underline text-sm">All products / সব পণ্য</Link>}
 
    {notice&&<p className="mt-4 font-semibold text-teal-800" role="status">{notice} <Link className="underline" href="/cart?campaign=1">View cart</Link></p>}
@@ -45,7 +44,7 @@ export function CampaignShop({products,unavailable,initialLanguage,hasLanguageCo
     </article>
    })}</div>}
   </section>
-  <CampaignShopFaq/><footer className="campaign-shop-footer"><nav aria-label="Shop policies" className="campaign-policy-links"><Link href="/privacy">Privacy &amp; advertising preferences</Link><Link href="/terms">Terms</Link><Link href="/return-policy">Return policy</Link><Link href="/refund-policy">Refund policy</Link></nav></footer>
+  <CampaignShopFaq/><footer className="campaign-shop-footer"><div className="mx-auto max-w-3xl px-3"><MetaPrivacyChoices compact/></div><nav aria-label="Shop policies" className="campaign-policy-links"><Link href="/privacy">Privacy &amp; advertising preferences</Link><Link href="/terms">Terms</Link><Link href="/return-policy">Return policy</Link><Link href="/refund-policy">Refund policy</Link></nav></footer>
   {added&&<aside className="campaign-added" role="status"><strong>{added} added to your cart.</strong><div className="campaign-added-actions"><a className="btn-primary" href="/cart?campaign=1">View cart</a><button type="button" className="btn-secondary" onClick={()=>setAdded('')}>Continue shopping</button></div></aside>}
  </CampaignFrame>
 }
