@@ -38,6 +38,7 @@ export default async function LaunchOrderPage({params,searchParams}:{params:Prom
  <p className="mt-3 text-sm">{order.payment_status==='submitted'?'Reference submitted. Staff will verify the transfer. / পেমেন্ট যাচাইয়ের অপেক্ষায়।':'Payment is verified manually after transfer. / টাকা পাঠানোর পর ম্যানুয়ালি যাচাই হবে।'}</p></section>}
  {order.payment_status==='submitted'&&<p className="mt-5" role="status">Reference submitted. Awaiting staff verification. / পেমেন্ট যাচাইয়ের অপেক্ষায়।</p>}
  {order.payment_status==='verified'&&<p className="mt-5" role="status">Payment verified / পেমেন্ট যাচাই হয়েছে।</p>}
+ {!order.is_test&&<p className="mt-4 text-sm">Order updates are saved in your account. <Link href="/notifications" className="font-semibold underline">View notifications or enable optional device alerts / নোটিফিকেশন দেখুন</Link>.</p>}
  <Link href={order.campaign_order?"/account/orders?campaign=1":"/account/orders"} className="btn-secondary mt-5 inline-block">My orders / আমার অর্ডার</Link>
  </>;return order.campaign_order?<CampaignFrame {...await getCustomerLanguage()} messengerUrl={process.env.CAMPAIGN_MESSENGER_URL}><section className="mx-auto max-w-3xl px-4 py-6"><h1 className="mb-4 text-2xl font-black">Your order / আপনার অর্ডার</h1>{query.error&&<p role="alert">{query.error}</p>}{content}<a href="/shop" className="btn-primary mt-5 inline-block">Continue shopping</a></section></CampaignFrame>:<CommerceFrame launch title="Your order / আপনার অর্ডার" error={query.error}>{content}</CommerceFrame>
 }
