@@ -18,6 +18,6 @@ export function addLaunchItems(incoming:LaunchCartItem[],options:{replaceExistin
   if(index>=0)rows[index]=item;else if(rows.length<20)rows.push(item)
  }
  writeLaunchCart(rows)
- try{if(incoming.length)trackMetaBrowser('AddToCart',{content_ids:[...new Set(incoming.map(i=>i.product_id))],content_type:'product'})}catch{/* Tracking never blocks shopping. */}
+ try{if(incoming.length&&!incoming.some(i=>i.offer_id))trackMetaBrowser('AddToCart',{content_ids:[...new Set(incoming.map(i=>i.product_id))],content_type:'product',num_items:incoming.reduce((sum,i)=>sum+i.quantity,0)})}catch{/* Tracking never blocks shopping. */}
  return true
 }
