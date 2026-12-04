@@ -77,7 +77,8 @@ export function MetaTracking(){
  // Tracking has no floating banner or persistent overlay on shopping pages.
  return null
 }
-export function MetaPrivacyChoices({compact=false}:{compact?:boolean}={}){
+export function MetaPrivacyChoices({compact=false,mobileTop=false}:{compact?:boolean;mobileTop?:boolean}={}){
+ const pathname=usePathname()
  const {choice,ready}=useMetaChoice()
  const [error,setError]=useState(false)
  function choose(v:'allow'|'deny'){
@@ -97,7 +98,18 @@ export function MetaPrivacyChoices({compact=false}:{compact?:boolean}={}){
   window.dispatchEvent(new Event(changeEvent))
  }
  if(!ready||!/^\d{5,30}$/.test(id)||(compact&&choice==='deny'&&!error))return null
- if(compact)return <section aria-label="Advertising measurement preferences" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 py-2 text-xs leading-relaxed">
+ if(mobileTop){
+  if(!publicTrackingPath(pathname)||(choice!==null&&!error))return null
+  return <section aria-label="Optional data sharing with Meta for advertising measurement" className="border-b border-slate-200 bg-white px-4 py-2 text-slate-900 md:hidden">
+   <div className="mx-auto grid max-w-sm grid-cols-2 gap-3">
+    <button type="button" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700" onClick={()=>choose('deny')}>Skip</button>
+    <button type="button" aria-label="Allow data sharing with Meta for advertising measurement" title="Share shopping activity with Meta for advertising measurement. You can turn this off in Privacy settings." className="min-h-11 rounded-xl bg-teal-700 px-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700" onClick={()=>choose('allow')}>Allow data</button>
+   </div>
+   {error&&<p role="alert" className="mt-2 text-center text-xs">Preference could not be saved. <a href="/privacy" className="underline">Privacy settings</a></p>}
+  </section>
+ }
+ const footerVisibility=choice===null&&publicTrackingPath(pathname)?'hidden md:flex':'flex'
+ if(compact)return <section aria-label="Advertising measurement preferences" className={footerVisibility+" flex-wrap items-center justify-center gap-x-2 gap-y-1 py-2 text-xs leading-relaxed"}>
   <span>Optional Meta ad measurement. <a href="/privacy" className="underline">Privacy &amp; settings</a></span>
   {choice!=='allow'&&<button type="button" className="underline font-semibold" onClick={()=>choose('allow')}>Allow / অনুমতি দিন</button>}
   <button type="button" className="underline" onClick={()=>choose('deny')}>{choice==='allow'?'Turn off / বন্ধ করুন':'Decline / না'}</button>

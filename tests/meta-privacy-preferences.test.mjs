@@ -46,3 +46,13 @@ test('compact footer consent is visible without blocking checkout, and identifie
  assert.match(endpoint,/cookieValue\(cookies,marketingConsentCookie\)!=='allow'/)
  assert.match(source,/Independent server fallback/)
 })
+
+test('mobile prompt offers Skip on the left and Allow data on the right',()=>{
+ const mobile=source.split('if(mobileTop){')[1].split('const footerVisibility')[0]
+ assert.match(mobile,/!publicTrackingPath\(pathname\)/)
+ assert.match(mobile,/choice!==null&&!error/)
+ assert.match(mobile,/md:hidden/)
+ assert.match(mobile,/choose\('deny'\)\}>Skip<.*\n.*choose\('allow'\)\}>Allow data</)
+ assert.match(source,/choice===null&&publicTrackingPath\(pathname\)\?'hidden md:flex'/)
+ assert.match(readFileSync('components/pwa-register.tsx','utf8'),/<MetaPrivacyChoices mobileTop \/>/)
+})

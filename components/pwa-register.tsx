@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { MetaTracking } from './meta-tracking'
+import { MetaPrivacyChoices, MetaTracking } from './meta-tracking'
 
 export function PwaRegister() {
   useEffect(() => {
@@ -27,5 +27,5 @@ export function PwaRegister() {
     return () => clearTimeout(timeoutId)
   }, [])
 
-  return <MetaTracking />
+  return <><MetaPrivacyChoices mobileTop /><MetaTracking /></>
 }
