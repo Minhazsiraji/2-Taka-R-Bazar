@@ -1,0 +1,1 @@
+export function savedCampaignContact(order:{contact_name:unknown;contact_phone:unknown;address:unknown}|null|undefined):{name:string;phone:string;district:string;thana:string;address:string}|undefined
